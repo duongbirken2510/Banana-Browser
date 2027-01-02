@@ -7,11 +7,12 @@ pub const SHELL_HTML: &str = r##"<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Banana Browser Shell</title>
 <style>
   :root {
     color-scheme: dark;
+    --chrome-top-h: 82px;
     --chrome-frame: #1F2024;
     --chrome-toolbar: #2B2D31;
     --chrome-omnibox: #1E1F23;
@@ -1061,15 +1062,19 @@ pub const SHELL_HTML: &str = r##"<!DOCTYPE html>
   /* ================= ROW 3: OPTIONAL 28px CHROME BOOKMARKS BAR ================= */
   .bookmarks-bar {
     display: none;
-    height: 28px;
+    min-height: 28px;
+    height: auto;
     align-items: center;
     justify-content: space-between;
     gap: 4px;
-    padding: 0 10px 3px 10px;
+    padding: 2px 10px 3px 10px;
     background: var(--chrome-toolbar);
     border-bottom: 1px solid var(--chrome-divider);
     position: relative;
     z-index: 695;
+  }
+  body.has-bm-bar {
+    --chrome-top-h: 110px;
   }
   body.has-bm-bar .bookmarks-bar {
     display: flex;
@@ -1083,9 +1088,11 @@ pub const SHELL_HTML: &str = r##"<!DOCTYPE html>
     overflow: hidden;
   }
   .bm-pill {
-    height: 22px;
+    min-height: 22px;
+    height: auto;
     max-width: 154px;
-    padding: 0 8px;
+    padding: 2px 8px;
+    line-height: 1.25;
     border-radius: 999px;
     border: none;
     background: transparent;
@@ -1330,12 +1337,12 @@ pub const SHELL_HTML: &str = r##"<!DOCTYPE html>
   .popover-backdrop {
     display: none;
     position: fixed;
-    inset: 82px 0 0 0;
+    inset: var(--chrome-top-h, 82px) 0 0 0;
     background: transparent;
     z-index: 580;
   }
   body.has-bm-bar .popover-backdrop {
-    inset: 110px 0 0 0;
+    inset: var(--chrome-top-h, 110px) 0 0 0;
   }
   body.deck-open:not(.live-web) .popover-backdrop {
     display: block;
@@ -1344,7 +1351,7 @@ pub const SHELL_HTML: &str = r##"<!DOCTYPE html>
   .side-dock-rail {
     display: none;
     position: fixed;
-    top: 82px;
+    top: var(--chrome-top-h, 82px);
     right: 0;
     bottom: 0;
     width: 384px;
@@ -1353,7 +1360,7 @@ pub const SHELL_HTML: &str = r##"<!DOCTYPE html>
     z-index: 590;
   }
   body.has-bm-bar .side-dock-rail {
-    top: 110px;
+    top: var(--chrome-top-h, 110px);
   }
   body.deck-open.live-web .side-dock-rail {
     display: block;
@@ -1362,10 +1369,10 @@ pub const SHELL_HTML: &str = r##"<!DOCTYPE html>
   .command-deck {
     display: none;
     position: fixed;
-    top: 88px;
+    top: calc(var(--chrome-top-h, 82px) + 6px);
     right: 8px;
     width: 368px;
-    max-height: calc(100vh - 98px);
+    max-height: calc(100vh - var(--chrome-top-h, 82px) - 16px);
     background: var(--chrome-surface);
     border: 1px solid #3B3F48;
     border-radius: 14px;
@@ -1375,14 +1382,14 @@ pub const SHELL_HTML: &str = r##"<!DOCTYPE html>
     overflow: hidden;
   }
   body.deck-open.live-web .command-deck {
-    top: 88px;
+    top: calc(var(--chrome-top-h, 82px) + 6px);
     right: 8px;
-    max-height: calc(100vh - 96px);
+    max-height: calc(100vh - var(--chrome-top-h, 82px) - 14px);
   }
   body.has-bm-bar .command-deck,
   body.has-bm-bar.deck-open.live-web .command-deck {
-    top: 116px;
-    max-height: calc(100vh - 124px);
+    top: calc(var(--chrome-top-h, 110px) + 6px);
+    max-height: calc(100vh - var(--chrome-top-h, 110px) - 14px);
   }
   .command-deck.open {
     display: flex;
@@ -1865,13 +1872,13 @@ pub const SHELL_HTML: &str = r##"<!DOCTYPE html>
   /* ================= CLEAN MINIMALIST CHROME NEW TAB & HIBERNATED STAGE ================= */
   .canvas-stage {
     display: none;
-    height: calc(100vh - 82px);
+    height: calc(100vh - var(--chrome-top-h, 82px));
     overflow-y: auto;
     padding: 32px 24px 36px;
     background: #1F2024;
   }
   body.has-bm-bar .canvas-stage {
-    height: calc(100vh - 110px);
+    height: calc(100vh - var(--chrome-top-h, 110px));
   }
   .canvas-stage.visible {
     display: flex;
@@ -2164,7 +2171,7 @@ pub const SHELL_HTML: &str = r##"<!DOCTYPE html>
   .hp-modal-backdrop {
     display: none;
     position: fixed;
-    inset: 82px 0 0 0;
+    inset: var(--chrome-top-h, 82px) 0 0 0;
     background: rgba(12, 13, 16, 0.68);
     z-index: 820;
     align-items: center;
@@ -2172,7 +2179,7 @@ pub const SHELL_HTML: &str = r##"<!DOCTYPE html>
     padding: 16px;
   }
   body.has-bm-bar .hp-modal-backdrop {
-    inset: 110px 0 0 0;
+    inset: var(--chrome-top-h, 110px) 0 0 0;
   }
   .hp-modal-backdrop.open {
     display: flex;
@@ -7400,6 +7407,7 @@ pub const SHELL_HTML: &str = r##"<!DOCTYPE html>
       ntDefChip.style.display = isDef ? 'none' : 'inline-flex';
       ntDefLbl.textContent = isEn ? 'Set Default' : 'Đặt mặc định';
     }
+    scheduleShellMetricsSync();
   };
 
   function renderProfileCardsList() {
@@ -7637,7 +7645,84 @@ pub const SHELL_HTML: &str = r##"<!DOCTYPE html>
     });
   }
 
+  // Lock browser chrome shell against accidental Ctrl+Wheel / Trackpad Pinch-Zoom & dynamically report
+  // actual rendered DOM chrome height + side-panel width to Rust `relayout()` (immune to OS Text Size 110%..175%!).
+  window.addEventListener('wheel', (e) => {
+    if (e.ctrlKey) e.preventDefault();
+  }, { passive: false });
+  window.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+  window.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
+  window.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && (e.key === '+' || e.key === '-' || e.key === '=' || e.key === '0')) {
+      e.preventDefault();
+    }
+  }, true);
+
+  let lastReportedShellMetricsKey = '';
+  let shellMetricsRaf = 0;
+  function measureAndSyncShellMetrics() {
+    shellMetricsRaf = 0;
+    const vw = Math.round(window.innerWidth || 0);
+    if (vw < 240) return;
+    const navRow = document.querySelector('.nav-row');
+    const bmBar = document.getElementById('bookmarks-bar');
+    const hasBm = document.body.classList.contains('has-bm-bar');
+    const isDeckOpen = document.body.classList.contains('deck-open');
+
+    let topCss = hasBm ? 110 : 82;
+    if (hasBm && bmBar && bmBar.offsetParent !== null) {
+      const r = bmBar.getBoundingClientRect();
+      if (r.bottom > 40) topCss = Math.ceil(r.bottom);
+    } else if (navRow) {
+      const r = navRow.getBoundingClientRect();
+      if (r.bottom > 30) topCss = Math.ceil(r.bottom);
+    }
+    document.documentElement.style.setProperty('--chrome-top-h', `${topCss}px`);
+
+    let sideCss = 384;
+    if (isDeckOpen) {
+      let span = 384;
+      const railEl = document.querySelector('.side-dock-rail');
+      const deckEl = document.getElementById('command-deck');
+      if (railEl && railEl.offsetParent !== null) {
+        const rr = railEl.getBoundingClientRect();
+        if (rr.width > 120) span = Math.max(span, Math.ceil(vw - rr.left));
+      }
+      if (deckEl && deckEl.offsetParent !== null) {
+        const dr = deckEl.getBoundingClientRect();
+        if (dr.width > 120) span = Math.max(span, Math.ceil(vw - dr.left + 8));
+      }
+      sideCss = span;
+    }
+
+    const key = `${vw}|${topCss}|${sideCss}|${hasBm ? 1 : 0}|${isDeckOpen ? 1 : 0}`;
+    if (key !== lastReportedShellMetricsKey) {
+      lastReportedShellMetricsKey = key;
+      sendCmd({
+        type: 'sync_shell_metrics',
+        viewport_w: vw,
+        top_css: topCss,
+        side_css: sideCss,
+        has_bm: hasBm,
+        deck_open: isDeckOpen
+      });
+    }
+  }
+  function scheduleShellMetricsSync() {
+    if (shellMetricsRaf) return;
+    shellMetricsRaf = requestAnimationFrame(measureAndSyncShellMetrics);
+  }
+  window.addEventListener('resize', scheduleShellMetricsSync);
+  if (typeof ResizeObserver !== 'undefined') {
+    const shellRo = new ResizeObserver(scheduleShellMetricsSync);
+    ['.tab-row', '.nav-row', '#bookmarks-bar', '.side-dock-rail', '#command-deck'].forEach(sel => {
+      const el = document.querySelector(sel);
+      if (el) shellRo.observe(el);
+    });
+  }
+
   renderSpeedCards();
+  scheduleShellMetricsSync();
 </script>
 </body>
 </html>

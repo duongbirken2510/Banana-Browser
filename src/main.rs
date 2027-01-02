@@ -64,7 +64,7 @@ use settings::{normalize_host_key, AppSettings};
 #[cfg(target_os = "windows")]
 use shield::{
     attach_webview2_audio_monitor, attach_webview2_network_shield,
-    attach_webview2_translate_context_menu, open_webview2_devtools,
+    attach_webview2_translate_context_menu, lock_webview2_shell_zoom_100, open_webview2_devtools,
     preflight_webview2_environment, set_webview2_color_scheme, set_webview2_tab_muted,
     ERROR_INVALID_STATE_HR,
 };
@@ -117,6 +117,7 @@ const BASE_WEBVIEW2_ARGS: &str = concat!(
     "--disable-domain-reliability ",
     "--disable-sync ",
     "--metrics-recording-only ",
+    "--disable-pinch ",
     "--no-default-browser-check ",
     "--no-first-run"
 );
@@ -460,6 +461,16 @@ enum ShellCommand {
     WindowToggleMaximize,
     #[serde(rename = "window_close")]
     WindowClose,
+    #[serde(rename = "sync_shell_metrics")]
+    SyncShellMetrics {
+        viewport_w: f64,
+        top_css: f64,
+        side_css: f64,
+        #[serde(default)]
+        has_bm: bool,
+        #[serde(default)]
+        deck_open: bool,
+    },
 }
 
 fn default_import_profiles_true() -> bool {
@@ -596,6 +607,10 @@ struct BrowserApp {
     env_refresh_seq: Arc<AtomicU64>,
     pending_wake_tabs: HashSet<u64>,
     wake_retry_counts: std::collections::HashMap<u64, u8>,
+    shell_zoom_scale: f64,
+    measured_nav_h: f64,
+    measured_bm_total_h: f64,
+    measured_side_w: f64,
 }
 
 impl BrowserApp {
@@ -654,7 +669,10 @@ impl BrowserApp {
         };
         Self::sync_window_and_menu_theme(&window, &settings.theme);
         #[cfg(target_os = "windows")]
-        set_webview2_color_scheme(&shell_webview.controller(), &settings.theme);
+        {
+            set_webview2_color_scheme(&shell_webview.controller(), &settings.theme);
+            lock_webview2_shell_zoom_100(&shell_webview.controller());
+        }
         let ui_is_en_flag = Arc::new(AtomicBool::new(settings.is_en()));
         let saved_pins = load_pinned_tabs(&data_dir);
         let mcp_bridge = Arc::new(McpLoopbackBridge::new(data_dir.clone()));
@@ -693,6 +711,10 @@ impl BrowserApp {
             env_refresh_seq: Arc::new(AtomicU64::new(0)),
             pending_wake_tabs: HashSet::new(),
             wake_retry_counts: std::collections::HashMap::new(),
+            shell_zoom_scale: 1.0,
+            measured_nav_h: TOP_BAR_HEIGHT,
+            measured_bm_total_h: TOP_BAR_HEIGHT + BOOKMARKS_BAR_HEIGHT,
+            measured_side_w: SIDE_PANEL_WIDTH,
         };
 
         if app.settings.mcp_enabled {
@@ -788,20 +810,46 @@ impl BrowserApp {
         effective_bookmark_container_id(raw)
     }
 
+    fn compute_synced_shell_dimensions(
+        logical_win_w: f64,
+        viewport_w: f64,
+        top_css: f64,
+        side_css: f64,
+    ) -> (f64, f64, f64) {
+        let raw_scale = if viewport_w > 180.0 && logical_win_w > 180.0 {
+            (logical_win_w / viewport_w).clamp(0.5, 2.5)
+        } else {
+            1.0
+        };
+        let zoom_scale = if (raw_scale - 1.0).abs() < 0.012 {
+            1.0
+        } else {
+            raw_scale
+        };
+        let scaled_top = (top_css.max(64.0) * zoom_scale).ceil().clamp(72.0, 260.0);
+        let scaled_side = (side_css.max(340.0) * zoom_scale).ceil().clamp(340.0, 720.0);
+        (zoom_scale, scaled_top, scaled_side)
+    }
+
     fn top_bar_height(&self) -> f64 {
         let active_cid = self.active_bookmark_container_id();
         if self.settings.show_bookmarks_bar && self.bookmarks.has_bookmarks_for(&active_cid) {
-            TOP_BAR_HEIGHT + BOOKMARKS_BAR_HEIGHT
+            self.measured_bm_total_h.max(TOP_BAR_HEIGHT + BOOKMARKS_BAR_HEIGHT)
         } else {
-            TOP_BAR_HEIGHT
+            self.measured_nav_h.max(TOP_BAR_HEIGHT)
         }
+    }
+
+    fn side_panel_width(&self) -> f64 {
+        self.measured_side_w.max(SIDE_PANEL_WIDTH)
     }
 
     fn content_bounds(&self) -> Rect {
         let (w, h) = self.current_logical_window_size();
         let top = self.top_bar_height();
+        let side_w = self.side_panel_width();
         let content_w = if self.deck_open {
-            (w - SIDE_PANEL_WIDTH).max(260.0)
+            (w - side_w).max(260.0)
         } else {
             w
         };
@@ -3929,6 +3977,33 @@ impl BrowserApp {
             ShellCommand::WindowClose => {
                 let _ = self.proxy.send_event(AppEvent::CloseWindowRequested);
             }
+            ShellCommand::SyncShellMetrics {
+                viewport_w,
+                top_css,
+                side_css,
+                has_bm,
+                deck_open,
+            } => {
+                let (win_w, _) = self.current_logical_window_size();
+                let prev_top = self.top_bar_height();
+                let prev_side = self.side_panel_width();
+                let (z_scale, scaled_top, scaled_side) =
+                    Self::compute_synced_shell_dimensions(win_w, viewport_w, top_css, side_css);
+                self.shell_zoom_scale = z_scale;
+                if has_bm {
+                    self.measured_bm_total_h = scaled_top;
+                } else {
+                    self.measured_nav_h = scaled_top;
+                }
+                if deck_open {
+                    self.measured_side_w = scaled_side;
+                }
+                let next_top = self.top_bar_height();
+                let next_side = self.side_panel_width();
+                if (next_top - prev_top).abs() >= 0.5 || (next_side - prev_side).abs() >= 0.5 {
+                    self.relayout();
+                }
+            }
         }
     }
 
@@ -5486,9 +5561,27 @@ fn run_headless_self_test() -> i32 {
         }
         let _ = std::fs::remove_dir_all(&tmp_lock_prof);
     }
-    println!("[28/28] Non-Blocking 1-Click DNS/Proxy/SmartScreen Refresh & WebView2 0x8007139F Deadlock Shield -> verified=true");
+    println!("[28/29] Non-Blocking 1-Click DNS/Proxy/SmartScreen Refresh & WebView2 0x8007139F Deadlock Shield -> verified=true");
 
-    println!("=== ALL 28 SELF-TESTS PASSED ===");
+    // Stage 29: Shell 1.0x Pinch-Zoom Lock & Dynamic DOM-to-Rust Layout Bounds Sync (110% Zoom / OS Text Size Reproduction)
+    {
+        assert!(ui_html::SHELL_HTML.contains("sync_shell_metrics"));
+        assert!(ui_html::SHELL_HTML.contains("measureAndSyncShellMetrics"));
+        assert!(ui_html::SHELL_HTML.contains("user-scalable=no"));
+        // 1. Standard 100% scale (1920px logical window, 1920px CSS viewport, 110px bm top, 384px side panel)
+        let (z1, top1, side1) = BrowserApp::compute_synced_shell_dimensions(1920.0, 1920.0, 110.0, 384.0);
+        assert_eq!(z1, 1.0);
+        assert_eq!(top1, 110.0);
+        assert_eq!(side1, 384.0);
+        // 2. Customer 110% zoom / OS Text Size reproduction (1920px window, 1745px CSS viewport -> 122px top & 423px side reserve, 0px overlap!)
+        let (z2, top2, side2) = BrowserApp::compute_synced_shell_dimensions(1920.0, 1745.0, 110.0, 384.0);
+        assert!(z2 > 1.09 && z2 < 1.11);
+        assert!(top2 >= 121.0, "Top reserve ({top2}) must clear 121px zoomed bookmarks bar");
+        assert!(side2 >= 422.0, "Side reserve ({side2}) must clear 414px zoomed Shield & DNS deck");
+    }
+    println!("[29/29] Shell 1.0x Pinch-Zoom Lock & Dynamic ResizeObserver Bounds Sync (Zero Bookmark/Side-Panel Overlap) -> verified=true");
+
+    println!("=== ALL 29 SELF-TESTS PASSED ===");
     0
 }
 

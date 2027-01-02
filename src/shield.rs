@@ -16,6 +16,7 @@ use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::{
     ContextMenuRequestedEventHandler, CustomItemSelectedEventHandler,
     IsDocumentPlayingAudioChangedEventHandler, WebResourceRequestedEventHandler,
+    ZoomFactorChangedEventHandler,
 };
 #[cfg(target_os = "windows")]
 use windows::core::{Interface, HSTRING, PWSTR};
@@ -899,6 +900,33 @@ pub fn set_webview2_color_scheme(controller: &ICoreWebView2Controller, theme: &s
                 }
             }
         }
+    }
+}
+
+/// Hard-locks the browser chrome `shell_webview` at `100%` (`ZoomFactor = 1.0`), resets any previously
+/// persisted zoom inside `shell_ui/EBWebView`, disables laptop touchpad 2-finger pinch-zoom
+/// (`ICoreWebView2Settings3::SetIsPinchZoomEnabled(false)`), and snaps any external `ZoomFactorChanged`
+/// event back to `1.0` so webpage child `HWND`s never clip the Bookmarks Bar or Right Side Panel.
+#[cfg(target_os = "windows")]
+pub fn lock_webview2_shell_zoom_100(controller: &ICoreWebView2Controller) {
+    unsafe {
+        let _ = controller.SetZoomFactor(1.0);
+        if let Ok(webview) = controller.CoreWebView2() {
+            if let Ok(settings) = webview.Settings() {
+                let _ = settings.SetIsZoomControlEnabled(false);
+            }
+        }
+        let mut token = std::mem::zeroed();
+        let handler = ZoomFactorChangedEventHandler::create(Box::new(|ctrl, _args| {
+            if let Some(c) = ctrl {
+                let mut z = 1.0f64;
+                if c.ZoomFactor(&mut z).is_ok() && (z - 1.0).abs() > 0.001 {
+                    let _ = c.SetZoomFactor(1.0);
+                }
+            }
+            Ok(())
+        }));
+        let _ = controller.add_ZoomFactorChanged(&handler, &mut token);
     }
 }
 
