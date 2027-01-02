@@ -38,8 +38,9 @@ Hôm nay mình bấm máy quay **One-Take 1080p liên tục không cắt ghép**
 • Ở phía bên kia, 5 cửa sổ Chrome sau khi tự thu dọn vẫn giữ **`2,968.9 MB` (~2.97 GB RAM)**.
 👉 **Chênh lệch 33.2 lần (-97.0% RAM)!**
 
-💡 **Điểm mình tâm đắc nhất ở bản `v0.8.1` này:**
-- Bộ cài `.EXE` chỉ **`3.13 MB`** (cài 1 chạm chưa tới 1 giây, có sẵn bản `.DMG` Universal cho cả anh em dùng **macOS Apple Silicon M1–M4 & Intel**).
+💡 **Điểm mình tâm đắc nhất (Nay đã chính thức được duyệt lên MICROSOFT STORE!):**
+- **Chính thức có mặt trên Microsoft Store (`Banana Browser` — Nhà phát hành `LE THAI BINH DUONG`)**: Anh em dùng Windows 10/11 chỉ cần mở Microsoft Store gõ **"Banana Browser"** (hoặc chạy `winget install 9NZ64GDP0GJP`) là cài 1 chạm với chữ ký số chính chủ Microsoft, không bao giờ lo cảnh báo SmartScreen!
+- Bộ cài `.EXE` độc lập chỉ **`~3.8 MB`** (cài 1 chạm chưa tới 1 giây, có sẵn bản `.DMG` Universal cho cả anh em dùng **macOS Apple Silicon M1–M4 & Intel**).
 - Tạo tới **24 Hồ sơ độc lập Cookie + gắn Proxy riêng (`ip:port:user:pass`)** ngay trên 1 cửa sổ, không cần thuê trình duyệt nuôi nick đắt đỏ.
 - Có sẵn **1-Click Secure DNS (`1.1.1.1` / `AdGuard` DoH + ECH)** vượt chặn web tốn `0 MB` RAM, dịch song ngữ từng đoạn `Alt + A` và bắt link tải video 4 luồng.
 - **100% Mã nguồn mở chuẩn MIT, hoàn toàn miễn phí, 0 quảng cáo, 0 thu thập dữ liệu.**
@@ -52,8 +53,10 @@ Mình để toàn bộ **Video quay màn hình One-Take 1080p + File CSV dữ li
 
 ## Bình Luận Đầu Tiên (Thả dưới bài đăng để không bị Facebook bóp tương tác)
 
-📥 **Link tải miễn phí & Mã nguồn mở (Windows 10/11 & macOS Universal):**
-• Trang chủ tải nhanh 1-Click: https://duongbirken.deta.vn/banana-browser
+📥 **Link tải miễn phí & Mã nguồn mở (Microsoft Store · Windows 10/11 · macOS Universal):**
+• Tải chính thức trên Microsoft Store (1-Click): https://apps.microsoft.com/detail/9NZ64GDP0GJP
+• Hoặc cài nhanh bằng lệnh WinGet: `winget install --id 9NZ64GDP0GJP --source msstore`
+• Trang chủ tải bản `.EXE` / macOS `.DMG`: https://duongbirken.deta.vn/banana-browser
 • Mã nguồn mở GitHub (MIT) & Bộ script tự chạy kiểm chứng Benchmark: https://github.com/duongbirken2510/Banana-Browser
 
 Anh em tải về mở thử vài hồ sơ hoặc bấm thử nút **Sleep BG Tabs** xem máy mình giảm được bao nhiêu MB RAM rồi thả ảnh chụp xuống đây giao lưu nhé! 🚀

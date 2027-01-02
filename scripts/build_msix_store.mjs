@@ -256,11 +256,11 @@ const POSTER_720x1080_HTML = `<!DOCTYPE html><html><head><style>
     </svg>
   </div>
   <h1>Banana Browser</h1>
-  <div class="sub">Fast, Ultra-Light Web Browser with Multi-Account Profiles &amp; Native Ad Protection</div>
+  <div class="sub">Ultra-Light Rust Browser with 24 Isolated Profiles, Native Adblock &amp; Profile-Sandboxed AI MCP</div>
   <div class="pills">
-    <div class="pill"><span>71.4 MB</span> Cold-Start RAM</div>
-    <div class="pill"><span>Multi-Account</span> Isolated Profiles</div>
-    <div class="pill"><span>Native Shield</span> Ad &amp; Phishing Guard</div>
+    <div class="pill"><span>36.5 MB</span> Cold-Start RAM</div>
+    <div class="pill"><span>24 Profiles</span> + Per-Profile Proxy</div>
+    <div class="pill"><span>Native Shield</span> + 1.1.1.1 DoH &amp; MCP</div>
   </div>
 </body></html>`;
 
@@ -311,11 +311,11 @@ const HERO_1920x1080_HTML = `<!DOCTYPE html><html><head><style>
   <div class="col">
     <div class="tag">BUILT IN PURE RUST · WINDOWS 10 &amp; 11</div>
     <h1>Banana Browser</h1>
-    <div class="lead">Ultra-lightweight frameless desktop browser with Multi-Account Isolated Profiles, Native Ad &amp; Phishing Shield, and 0% GPU Audio Mode.</div>
+    <div class="lead">Ultra-lightweight frameless browser with 24 Multi-Account Profiles &amp; Per-Profile Proxy, Native Ad/Popup Shield, 1-Click Secure DNS, and Profile-Sandboxed AI MCP.</div>
     <div class="stats">
-      <div class="stat"><span>71.4 MB</span> Cold RAM</div>
-      <div class="stat"><span>Multi-Account</span> 1 Window</div>
-      <div class="stat"><span>0% Telemetry</span> Local-First</div>
+      <div class="stat"><span>36.5 MB</span> Cold RAM</div>
+      <div class="stat"><span>24 Profiles</span> 1 Window</div>
+      <div class="stat"><span>-97% RAM</span> 0-MB Sleep</div>
     </div>
   </div>
 </body></html>`;
@@ -332,49 +332,93 @@ function extractShellHtml() {
 
 function makeStoreSafeState(overrides = {}) {
   return {
+    platform: 'windows',
     language: 'en',
+    theme: 'dark',
     auto_check_updates: true,
     is_maximized: false,
     is_msix_store: true,
+    is_default_browser: true,
+    search_engine: 'google',
+    custom_home_url: '',
+    open_home_on_startup: false,
+    speed_dial_customized: false,
+    speed_dial_items: [],
+    show_bookmarks_bar: true,
+    compact_bookmarks_bar: false,
+    active_tab_bookmarked: false,
+    active_tab_bookmark_id: null,
+    active_tab_bookmark_folder: '',
+    active_bookmark_container_id: 'personal',
+    active_profile_bookmarks_count: 5,
+    profile_bookmark_folders: ['Work & Stores', 'Rust Docs'],
+    bar_nodes: [
+      { kind: 'folder', id: 0, label: 'Work & Stores', url: '', folder: 'Work & Stores', count: 3 },
+      { kind: 'url', id: 1, label: 'Microsoft Learn', url: 'https://learn.microsoft.com', folder: '', count: 0 },
+      { kind: 'url', id: 2, label: 'Rust Programming Book', url: 'https://doc.rust-lang.org/book/', folder: '', count: 0 },
+      { kind: 'url', id: 3, label: 'Banana GitHub (MIT)', url: 'https://github.com/duongbirken2510/Banana-Browser', folder: '', count: 0 },
+      { kind: 'url', id: 4, label: 'Wikipedia', url: 'https://en.wikipedia.org', folder: '', count: 0 },
+    ],
+    other_bookmarks_count: 2,
+    bookmarks: [
+      { id: 1, title: 'Microsoft Learn', url: 'https://learn.microsoft.com', folder: '', container_id: 'personal', created_at: 1700000001 },
+      { id: 2, title: 'Rust Programming Book', url: 'https://doc.rust-lang.org/book/', folder: '', container_id: 'personal', created_at: 1700000002 },
+      { id: 3, title: 'Banana GitHub (MIT)', url: 'https://github.com/duongbirken2510/Banana-Browser', folder: '', container_id: 'personal', created_at: 1700000003 },
+    ],
+    history: [],
+    total_history_count: 18,
+    detected_browsers: [
+      { id: 'chrome', label: 'Google Chrome', profiles_count: 3 },
+      { id: 'edge', label: 'Microsoft Edge', profiles_count: 1 },
+      { id: 'brave', label: 'Brave Browser', profiles_count: 2 },
+    ],
     tabs: [
-      { id: 1, title: 'New Tab — Speed Dial', url: 'banana://newtab', favicon_url: '', container_id: 'personal', hibernated: false, audio_only: false, has_video: false },
-      { id: 2, title: 'Merchant Portal — Store A', url: 'https://seller.example.com/store-a', favicon_url: '', container_id: 'shop1', hibernated: false, audio_only: false, has_video: false },
-      { id: 3, title: 'Merchant Portal — Store B', url: 'https://seller.example.com/store-b', favicon_url: '', container_id: 'shop2', hibernated: false, audio_only: false, has_video: false },
-      { id: 4, title: 'Rust Systems Documentation', url: 'https://doc.rust-lang.org/book/', favicon_url: '', container_id: 'work', hibernated: true, audio_only: false, has_video: false },
+      { id: 1, title: 'New Tab', url: 'banana://newtab', favicon_url: '', container_id: 'personal', pinned: false, muted: false, audible: false, hibernated: false, audio_only: false, has_video: false, translated_lang: '' },
+      { id: 2, title: 'Merchant Portal — Store A', url: 'https://seller.example.com/store-a', favicon_url: '', container_id: 'shop1', pinned: false, muted: false, audible: false, hibernated: false, audio_only: false, has_video: false, translated_lang: '' },
+      { id: 3, title: 'Merchant Portal — Store B', url: 'https://seller.example.com/store-b', favicon_url: '', container_id: 'shop2', pinned: false, muted: false, audible: false, hibernated: true, audio_only: false, has_video: false, translated_lang: '' },
+      { id: 4, title: 'Rust Systems Documentation', url: 'https://doc.rust-lang.org/book/', favicon_url: '', container_id: 'work', pinned: false, muted: false, audible: false, hibernated: true, audio_only: false, has_video: false, translated_lang: '' },
     ],
     active_tab_id: 1,
     default_container_id: 'personal',
     containers: [
-      { id: 'personal', name_vi: 'Cá nhân', name_en: 'Personal', color: '#3B82F6', badge: 'P', icon: '', incognito: false, builtin_locked: true },
-      { id: 'shop1', name_vi: 'Shop 1', name_en: 'Store A', color: '#10B981', badge: 'SA', icon: '', incognito: false, builtin_locked: false },
-      { id: 'shop2', name_vi: 'Shop 2', name_en: 'Store B', color: '#F97316', badge: 'SB', icon: '', incognito: false, builtin_locked: false },
-      { id: 'work', name_vi: 'Công việc', name_en: 'Work', color: '#A855F7', badge: 'W', icon: '', incognito: false, builtin_locked: false },
-      { id: 'private', name_vi: 'Ẩn danh', name_en: 'Private', color: '#EF4444', badge: '', icon: '', incognito: true, builtin_locked: true },
+      { id: 'personal', name_vi: 'Cá nhân', name_en: 'Personal', color: '#3B82F6', badge: 'P', icon: '', incognito: false, builtin_locked: true, proxy_url: '', proxy_badge: '', ai_allowed: false },
+      { id: 'shop1', name_vi: 'Shop 1', name_en: 'Store A', color: '#10B981', badge: 'SA', icon: '', incognito: false, builtin_locked: false, proxy_url: 'socks5://198.51.100.24:1080', proxy_badge: 'SOCKS5 · 198.51.100.24:1080', ai_allowed: false },
+      { id: 'shop2', name_vi: 'Shop 2', name_en: 'Store B', color: '#F97316', badge: 'SB', icon: '', incognito: false, builtin_locked: false, proxy_url: 'http://203.0.113.42:8080', proxy_badge: 'HTTP · 203.0.113.42:8080', ai_allowed: false },
+      { id: 'work', name_vi: 'Công việc', name_en: 'Work & AI Agent', color: '#A855F7', badge: 'W', icon: '', incognito: false, builtin_locked: false, proxy_url: '', proxy_badge: '', ai_allowed: true },
+      { id: 'private', name_vi: 'Ẩn danh', name_en: 'Private', color: '#EF4444', badge: '', icon: '', incognito: true, builtin_locked: true, proxy_url: '', proxy_badge: '', ai_allowed: false },
     ],
     deck_open: false,
     deck_tab: 'ram',
     active_url: 'banana://newtab',
+    active_host: '',
+    active_host_popup_allowed: false,
+    popup_block_mode: 'smart',
+    popup_allow_hosts: [],
+    malware_smartscreen_guard: true,
+    secure_dns_mode: 'cloudflare',
     shield: {
       enabled: true,
-      blocked_ads: 42,
-      blocked_trackers: 19,
+      blocked_ads: 68,
+      blocked_trackers: 29,
       blocked_phishing: 2,
-      stripped_params: 11,
-      estimated_saved_mb: 6.8,
-      rules_loaded: 94,
+      blocked_popups: 7,
+      stripped_params: 14,
+      estimated_saved_mb: 11.4,
+      rules_loaded: 112,
       recent_logs: [
         { kind: 'AD', host: 'pagead2.googlesyndication.com', url_preview: 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js' },
         { kind: 'TRACKER', host: 'clarity.ms', url_preview: 'https://www.clarity.ms/tag/uet.js' },
         { kind: 'AD', host: 'securepubads.g.doubleclick.net', url_preview: 'https://securepubads.g.doubleclick.net/tag/js/gpt.js' },
         { kind: 'PHISHING', host: 'fake-banking-verify-login.example', url_preview: 'https://fake-banking-verify-login.example/auth' },
       ],
+      recent_popups: [],
     },
     memory: {
-      rust_shell_mb: 2.4,
-      total_working_set_mb: 71.4,
+      rust_shell_mb: 3.4,
+      total_working_set_mb: 36.5,
       process_count: 7,
-      estimated_chrome_mb: 1640.0,
-      saved_vs_chrome_mb: 1568.6,
+      estimated_chrome_mb: 1512.2,
+      saved_vs_chrome_mb: 1475.7,
       gaming_ram_cap_mb: 800,
       eco_qos_enabled: true,
     },
@@ -385,15 +429,27 @@ function makeStoreSafeState(overrides = {}) {
       release_url: 'https://github.com/duongbirken2510/Banana-Browser/releases',
       download_url: '',
       staged_exe_path: null,
-      message_en: 'Managed by Microsoft Store.',
+      message_en: 'Managed automatically by Microsoft Store.',
       message_vi: 'Cập nhật tự động qua Microsoft Store.',
     },
     media: {
       active_tab_media: [],
       jobs: [],
+      history: [],
       active_downloads_count: 0,
       ytdlp_available: false,
       downloads_dir: 'C:\\Users\\User\\Downloads',
+      custom_downloads_dir: '',
+    },
+    mcp: {
+      enabled: true,
+      running: true,
+      port: 49321,
+      requests_served: 14,
+      blocked_unauthorized: 0,
+      exe_path: 'BananaBrowser.exe',
+      config_json_snippet: '{\n  "mcpServers": {\n    "bab-browser": {\n      "command": "BananaBrowser.exe",\n      "args": ["--mcp"]\n    }\n  }\n}',
+      claude_cli_command: 'claude mcp add bab-browser -- "BananaBrowser.exe" --mcp',
     },
     ...overrides,
   };
@@ -505,26 +561,30 @@ async function main() {
     await cdp.setHtml(HERO_1920x1080_HTML);
     await cdp.capturePng(path.join(LISTING_DIR, '00-PromoHero-1920x1080.png'), false);
 
-    // 4 Store-Safe 1920x1080 Desktop Screenshots (100% policy-clean, MSIX mode enabled)
+    // 5 Store-Safe 1920x1080 Desktop Screenshots (v1.0.1 Right-Popover UI, Bookmarks Bar, Proxy, Secure DNS & Bab MCP)
     const shellHtml = extractShellHtml();
     await cdp.setViewport(1280, 720, 1.5, false); // 1920x1080 crisp Retina output
     await cdp.setHtml(shellHtml);
 
     await cdp.eval(`window.__bananaApplyState(${JSON.stringify(makeStoreSafeState({ deck_open: false }))});`);
-    await sleep(100);
+    await sleep(120);
     await cdp.capturePng(path.join(LISTING_DIR, '01-Desktop-SpeedDial-1920x1080.png'), false);
 
     await cdp.eval(`window.__bananaApplyState(${JSON.stringify(makeStoreSafeState({ deck_open: true, deck_tab: 'containers' }))});`);
-    await sleep(100);
+    await sleep(120);
     await cdp.capturePng(path.join(LISTING_DIR, '02-Desktop-IsolatedProfiles-1920x1080.png'), false);
 
     await cdp.eval(`window.__bananaApplyState(${JSON.stringify(makeStoreSafeState({ deck_open: true, deck_tab: 'ram' }))});`);
-    await sleep(100);
+    await sleep(120);
     await cdp.capturePng(path.join(LISTING_DIR, '03-Desktop-MemorySaver-1920x1080.png'), false);
 
     await cdp.eval(`window.__bananaApplyState(${JSON.stringify(makeStoreSafeState({ deck_open: true, deck_tab: 'shield' }))});`);
-    await sleep(100);
+    await sleep(120);
     await cdp.capturePng(path.join(LISTING_DIR, '04-Desktop-PrivacyShield-1920x1080.png'), false);
+
+    await cdp.eval(`window.__bananaApplyState(${JSON.stringify(makeStoreSafeState({ deck_open: true, deck_tab: 'mcp' }))});`);
+    await sleep(120);
+    await cdp.capturePng(path.join(LISTING_DIR, '05-Desktop-AI-MCP-Firewall-1920x1080.png'), false);
   } finally {
     cdp.close();
     proc.kill();
@@ -537,6 +597,16 @@ async function main() {
   });
 
   const stat = fs.statSync(MSIX_OUT_PATH);
+  const releaseNotes = `What's New in Banana Browser v${SEMVER} (${MSIX_VERSION}):
+- Redesigned Chrome Material You Right-Popover UI (368px) with Light, Dark & Auto OS Themes
+- Up to 24 Isolated Multi-Account Profiles in 1 Window with 60fps Drag-and-Drop Reordering & Per-Profile HTTP/SOCKS5 Proxy
+- Per-Profile 28px Bookmarks Bar with Nested Folder CRUD & 1-Click Chrome/Edge/Brave Importer
+- Smart Frecency Omnibox Autocomplete & Zero-Bloat Browsing History (Ctrl+H)
+- 1-Click Secure DNS (Cloudflare 1.1.1.1 / AdGuard / Google DoH + TLS 1.3 ECH) & 3-Layer Smart Popup Shield
+- Right-Click & Alt+A Native Rust Bilingual Translation (EN <-> VI)
+- Built-In Zero-Node.js Bab MCP Server (--mcp) with Rust Profile-Scoped AI Firewall
+- Verified 36.5 MB Cold-Start Physical RAM & 0-MB Background Tab Hibernation`;
+  fs.writeFileSync(path.join(OUT_ROOT, 'PARTNER_CENTER_UPDATE_NOTES.txt'), releaseNotes + '\n', 'utf8');
   console.log(`SUCCESS! Packed ${MSIX_FILENAME} (${(stat.size / (1024 * 1024)).toFixed(2)} MB)`);
   console.log(`Store ID: ${STORE_ID} -> https://apps.microsoft.com/detail/${STORE_ID}`);
 }

@@ -6,6 +6,7 @@
 
 **The Open-Source Cross-Platform Rust Desktop Browser (`Windows 10/11` & `macOS Universal`) — `3.83 MB` 1-Click Setup, `36.5 MB` Cold-Start Physical RAM, Frameless Chrome Material You `Light / Dark / Auto` UI, Smart Frecency Omnibox (`vnex → vnexpress.net`) & `Ctrl+H` History, `28px` Per-Profile Bookmarks Bar + Multi-Level Folder CRUD (`📁+`) & 1-Click Brave/Chrome Importer, 24 Isolated Multi-Account Profiles with Per-Profile HTTP/SOCKS5 Proxy, Manifest V3-Immune `adblock-rust` + 3-Layer Smart Popup Shield + 1-Click Secure DNS (`DoH + TLS 1.3 ECH`), CSP-Immune Native Rust Right-Click Translator (`EN ↔ VI`), 4-Thread Media Downloader with SmartScreen `Mark-of-the-Web`, and a Built-In Zero-Node.js `Bab MCP` Server (`--mcp`) with Rust Profile-Scoped AI Firewall.**
 
+[![Microsoft Store](https://img.shields.io/badge/Microsoft%20Store-Official%20Certified-0078D4?style=flat-square&logo=microsoft)](https://apps.microsoft.com/detail/9NZ64GDP0GJP)
 [![Version: v1.0.1](https://img.shields.io/badge/Release-v1.0.1-F5C518.svg?style=flat-square)](https://github.com/duongbirken2510/Banana-Browser/releases/tag/v1.0.1)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F5C518.svg?style=flat-square)](LICENSE)
 [![Built with Rust](https://img.shields.io/badge/Engine-Rust%20%2B%20Evergreen%20WebView2%20%2F%20WKWebView-0B0D11?style=flat-square&logo=rust)](Cargo.toml)
@@ -13,7 +14,7 @@
 [![Adblock Core](https://img.shields.io/badge/Shield-Brave%20adblock--rust%20v0.14%20%2B%20SmartScreen-10B981?style=flat-square)](src/shield.rs)
 [![Cold-Start RAM](https://img.shields.io/badge/Cold--Start%20RAM-36.5%20MB-3B82F6?style=flat-square)](docs/benchmarks/BENCHMARK_REPORT_EN.md)
 
-[**Download Windows 1-Click Setup (`.EXE`)**](https://github.com/duongbirken2510/Banana-Browser/releases/latest/download/BananaBrowser-Setup-x64.exe) · [**Download macOS Universal (`.DMG` — Apple Silicon & Intel)**](https://github.com/duongbirken2510/Banana-Browser/releases/latest/download/BananaBrowser-macOS-Universal.dmg) · [**Windows Portable `.EXE`**](https://github.com/duongbirken2510/Banana-Browser/releases/latest/download/BananaBrowser-Portable-x64.exe) · [**Watch 1080p Promo (English)**](docs/media/banana_browser_promo.mp4) · [**Video Giới Thiệu (Tiếng Việt)**](docs/media/banana_browser_promo_vi.mp4) · [**Technical Whitepaper**](info/Introduce_BananaBrowser.md) · [**Privacy Policy**](PRIVACY.md) · [**Product Page**](https://duongbirken.deta.vn/banana-browser)
+[**Get it from Microsoft Store (Official)**](https://apps.microsoft.com/detail/9NZ64GDP0GJP) · [**Download Windows 1-Click Setup (`.EXE`)**](https://github.com/duongbirken2510/Banana-Browser/releases/latest/download/BananaBrowser-Setup-x64.exe) · [**Download macOS Universal (`.DMG` — Apple Silicon & Intel)**](https://github.com/duongbirken2510/Banana-Browser/releases/latest/download/BananaBrowser-macOS-Universal.dmg) · [**Windows Portable `.EXE`**](https://github.com/duongbirken2510/Banana-Browser/releases/latest/download/BananaBrowser-Portable-x64.exe) · [**Watch 1080p Promo (English)**](docs/media/banana_browser_promo.mp4) · [**Video Giới Thiệu (Tiếng Việt)**](docs/media/banana_browser_promo_vi.mp4) · [**Technical Whitepaper**](info/Introduce_BananaBrowser.md) · [**Privacy Policy**](PRIVACY.md) · [**Product Page**](https://duongbirken.deta.vn/banana-browser)
 
 </div>
 
@@ -212,7 +213,13 @@ flowchart LR
 
 ## Quick Start & Building from Source
 
-### Prerequisites
+### 1-Click Install via Official Microsoft Store / WinGet (Windows 10 & 11)
+Banana Browser is officially certified and distributed on the [**Microsoft Store (`9NZ64GDP0GJP`)**](https://apps.microsoft.com/detail/9NZ64GDP0GJP) with automatic OS background updates and zero SmartScreen prompts:
+```powershell
+winget install --id 9NZ64GDP0GJP --source msstore --accept-package-agreements
+```
+
+### Prerequisites (Building from Source)
 - **Windows 10 / 11 (x64)** with Microsoft Edge WebView2 Runtime *(pre-installed)*, **OR**
 - **macOS 12 Monterey → macOS 15 Sequoia (`Apple Silicon M1–M4` & `Intel x86_64`)** using native Apple `WKWebView`
 - **Rust Toolchain** (`rustc >= 1.85`)
