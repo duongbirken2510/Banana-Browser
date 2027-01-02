@@ -14,6 +14,12 @@
 [![Adblock Core](https://img.shields.io/badge/Shield-Brave%20adblock--rust%20v0.14%20%2B%20SmartScreen-10B981?style=flat-square)](src/shield.rs)
 [![Cold-Start RAM](https://img.shields.io/badge/Cold--Start%20RAM-36.5%20MB-3B82F6?style=flat-square)](docs/benchmarks/BENCHMARK_REPORT_EN.md)
 
+<p align="center">
+  <a href="https://apps.microsoft.com/detail/9NZ64GDP0GJP">
+    <img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Get it from Microsoft Store" height="54" />
+  </a>
+</p>
+
 [**Get it from Microsoft Store (Official)**](https://apps.microsoft.com/detail/9NZ64GDP0GJP) · [**Download Windows 1-Click Setup (`.EXE`)**](https://github.com/duongbirken2510/Banana-Browser/releases/latest/download/BananaBrowser-Setup-x64.exe) · [**Download macOS Universal (`.DMG` — Apple Silicon & Intel)**](https://github.com/duongbirken2510/Banana-Browser/releases/latest/download/BananaBrowser-macOS-Universal.dmg) · [**Windows Portable `.EXE`**](https://github.com/duongbirken2510/Banana-Browser/releases/latest/download/BananaBrowser-Portable-x64.exe) · [**Watch 1080p Promo (English)**](docs/media/banana_browser_promo.mp4) · [**Video Giới Thiệu (Tiếng Việt)**](docs/media/banana_browser_promo_vi.mp4) · [**Technical Whitepaper**](info/Introduce_BananaBrowser.md) · [**Privacy Policy**](PRIVACY.md) · [**Product Page**](https://duongbirken.deta.vn/banana-browser)
 
 </div>
