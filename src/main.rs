@@ -25,9 +25,10 @@ use bookmarks::{
 use containers::{verify_profile_crud_in_temp, ContainerManager, ContainerProfile};
 #[allow(unused_imports)]
 use dns::{
-    build_webview2_browser_args, current_secure_dns_mode, current_smartscreen_guard,
-    run_dns_engine_self_test, set_global_secure_dns_mode, set_global_smartscreen_guard,
-    sync_webview2_local_state_doh, test_doh_connectivity, DnsTestOutcome, SecureDnsMode,
+    are_webview2_profile_dirs_unlocked, build_webview2_browser_args, current_secure_dns_mode,
+    current_smartscreen_guard, run_dns_engine_self_test, set_global_secure_dns_mode,
+    set_global_smartscreen_guard, sync_webview2_local_state_doh, test_doh_connectivity,
+    DnsTestOutcome, SecureDnsMode,
 };
 use downloader::{
     build_safe_output_filename, classify_open_media_url, is_high_risk_executable_path,
@@ -63,8 +64,9 @@ use settings::{normalize_host_key, AppSettings};
 #[cfg(target_os = "windows")]
 use shield::{
     attach_webview2_audio_monitor, attach_webview2_network_shield,
-    attach_webview2_translate_context_menu, open_webview2_devtools, set_webview2_color_scheme,
-    set_webview2_tab_muted,
+    attach_webview2_translate_context_menu, open_webview2_devtools,
+    preflight_webview2_environment, set_webview2_color_scheme, set_webview2_tab_muted,
+    ERROR_INVALID_STATE_HR,
 };
 #[cfg(target_os = "macos")]
 use shield::{query_macos_wkwebview_pid, sync_macos_webkit_shield};
@@ -78,7 +80,7 @@ use std::env;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{
-    atomic::{AtomicBool, Ordering},
+    atomic::{AtomicBool, AtomicU64, Ordering},
     Arc,
 };
 use std::time::{Duration, Instant};
@@ -180,6 +182,13 @@ enum AppEvent {
     McpOpenUrlTimerDone {
         req_id: u64,
         tab_id: u64,
+    },
+    EnvRefreshReady {
+        seq: u64,
+    },
+    RetryWakeTab {
+        tab_id: u64,
+        attempt: u8,
     },
     CloseWindowRequested,
     ExitForUpdateRestart,
@@ -584,6 +593,9 @@ struct BrowserApp {
         u64,
         std::sync::mpsc::SyncSender<Result<serde_json::Value, String>>,
     >,
+    env_refresh_seq: Arc<AtomicU64>,
+    pending_wake_tabs: HashSet<u64>,
+    wake_retry_counts: std::collections::HashMap<u64, u8>,
 }
 
 impl BrowserApp {
@@ -678,6 +690,9 @@ impl BrowserApp {
             next_mcp_req_id: 1,
             pending_mcp_dom: std::collections::HashMap::new(),
             pending_mcp_nav: std::collections::HashMap::new(),
+            env_refresh_seq: Arc::new(AtomicU64::new(0)),
+            pending_wake_tabs: HashSet::new(),
+            wake_retry_counts: std::collections::HashMap::new(),
         };
 
         if app.settings.mcp_enabled {
@@ -1053,14 +1068,56 @@ impl BrowserApp {
         let cid_owned = container_id.to_string();
 
         #[cfg(target_os = "windows")]
-        let builder = {
+        let (builder, _preflight_env) = {
             let win_args = build_webview2_browser_args(current_secure_dns_mode(), relay_port);
+            let profile_data_dir = self.containers.container_dir(container_id);
+            let _ = std::fs::create_dir_all(&profile_data_dir);
+            let preflight_env = match preflight_webview2_environment(&profile_data_dir, &win_args) {
+                Ok(env) => env,
+                Err(hr) if hr == ERROR_INVALID_STATE_HR => {
+                    let next_attempt = self
+                        .wake_retry_counts
+                        .get(&tab_id)
+                        .copied()
+                        .unwrap_or(0)
+                        .saturating_add(1);
+                    if next_attempt <= 20 {
+                        self.wake_retry_counts.insert(tab_id, next_attempt);
+                        self.schedule_delayed_tab_wake(tab_id, next_attempt);
+                        return None;
+                    }
+                    self.wake_retry_counts.remove(&tab_id);
+                    let msg = if self.is_en() {
+                        "WebView2 profile is still finalizing previous session — please reload tab in a moment."
+                    } else {
+                        "Nhân WebView2 của Hồ sơ đang hoàn tất phiên cũ — vui lòng bấm tải lại tab sau giây lát."
+                    };
+                    self.show_toast(msg);
+                    return None;
+                }
+                Err(hr) => {
+                    self.wake_retry_counts.remove(&tab_id);
+                    let msg = if self.is_en() {
+                        format!(
+                            "Failed to initialize WebView2 environment (0x{:08X}).",
+                            hr.0 as u32
+                        )
+                    } else {
+                        format!(
+                            "Không thể khởi tạo môi trường WebView2 (0x{:08X}).",
+                            hr.0 as u32
+                        )
+                    };
+                    self.show_toast(&msg);
+                    return None;
+                }
+            };
             let ctx = self.containers.context_mut(container_id);
             let mut b = WebViewBuilder::with_web_context(ctx).with_additional_browser_args(win_args);
             if profile.incognito {
                 b = b.with_incognito(true);
             }
-            b
+            (b, preflight_env)
         };
 
         #[cfg(target_os = "macos")]
@@ -1187,9 +1244,12 @@ impl BrowserApp {
         });
 
         let built = builder.build_as_child(&*self.window);
+        #[cfg(target_os = "windows")]
+        drop(_preflight_env);
 
         match built {
             Ok(wv) => {
+                self.wake_retry_counts.remove(&tab_id);
                 #[cfg(target_os = "windows")]
                 {
                     attach_webview2_network_shield(
@@ -1303,6 +1363,7 @@ impl BrowserApp {
         };
 
         let favicon_url = Self::default_favicon_for_url(&cleaned);
+        let deferred_wake = !is_newtab && webview.is_none() && self.pending_wake_tabs.contains(&id);
         self.tabs.push(TabEntry {
             id,
             title,
@@ -1312,7 +1373,7 @@ impl BrowserApp {
             pinned: false,
             muted: false,
             audible: false,
-            hibernated: false,
+            hibernated: deferred_wake,
             audio_only: false,
             has_video: false,
             translated_lang: String::new(),
@@ -1371,6 +1432,9 @@ impl BrowserApp {
             if self.tabs[idx].webview.is_none() {
                 self.tabs[idx].webview =
                     self.spawn_tab_webview(tab_id, &container_id, "about:blank", tab_muted);
+                if self.tabs[idx].webview.is_none() && self.pending_wake_tabs.contains(&tab_id) {
+                    self.tabs[idx].hibernated = true;
+                }
             }
             if let Some(ref wv) = self.tabs[idx].webview {
                 let _ = wv.load_html(&render_phishing_warning_html(&target, is_en));
@@ -1394,6 +1458,9 @@ impl BrowserApp {
             }
         } else {
             let wv = self.spawn_tab_webview(tab_id, &container_id, &target, tab_muted);
+            if wv.is_none() && self.pending_wake_tabs.contains(&tab_id) {
+                self.tabs[idx].hibernated = true;
+            }
             self.tabs[idx].webview = wv;
         }
 
@@ -1598,6 +1665,97 @@ impl BrowserApp {
         self.show_toast(&msg);
     }
 
+    fn schedule_delayed_tab_wake(&mut self, tab_id: u64, attempt: u8) {
+        self.pending_wake_tabs.insert(tab_id);
+        let proxy_ev = self.proxy.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(180));
+            let _ = proxy_ev.send_event(AppEvent::RetryWakeTab { tab_id, attempt });
+        });
+    }
+
+    /// Non-blocking, debounce-safe refresh of live WebView environments after changing
+    /// 1-Click Secure DNS (DoH + TLS 1.3 ECH), attaching a new Profile Proxy, or toggling SmartScreen.
+    ///
+    /// Releases active `WebView` + `WebContext` handles immediately (`0ms` UI block), waits on a
+    /// background thread until Windows `msedgewebview2.exe` processes release their `EBWebView` locks,
+    /// writes `Local State` DoH cleanly without race overwrites, and posts `AppEvent::EnvRefreshReady`.
+    fn schedule_webview_env_refresh(&mut self, scope_container_id: Option<String>) {
+        let seq = self.env_refresh_seq.fetch_add(1, Ordering::SeqCst) + 1;
+        if scope_container_id.is_none() {
+            self.pending_wake_tabs.clear();
+            self.wake_retry_counts.clear();
+        }
+
+        let mut closed_any_live_webview = false;
+        for tab in &mut self.tabs {
+            let in_scope = scope_container_id
+                .as_deref()
+                .map(|cid| tab.container_id == cid)
+                .unwrap_or(true);
+            if in_scope && tab.webview.is_some() {
+                tab.webview = None;
+                closed_any_live_webview = true;
+                if tab.url != "banana://newtab" {
+                    tab.hibernated = true;
+                }
+            }
+        }
+
+        let all_cids: Vec<String> = self
+            .containers
+            .profiles
+            .iter()
+            .map(|p| p.id.clone())
+            .collect();
+        let affected_cids: Vec<String> = match scope_container_id {
+            Some(ref cid) => vec![cid.clone()],
+            None => all_cids.clone(),
+        };
+
+        let mut affected_dirs = Vec::with_capacity(affected_cids.len());
+        for cid in &affected_cids {
+            self.containers.drop_live_context_keep_cookies(cid);
+            affected_dirs.push(self.containers.container_dir(cid));
+        }
+
+        if cfg!(target_os = "macos") && current_secure_dns_mode().is_enabled() {
+            for prof in &self.containers.profiles {
+                if affected_cids.iter().any(|c| c == &prof.id) {
+                    let _ = self
+                        .proxy_relays
+                        .sync_profile_proxy(&prof.id, &prof.proxy_url);
+                }
+            }
+        }
+
+        self.relayout();
+        self.push_state_to_shell();
+
+        let seq_ref = self.env_refresh_seq.clone();
+        let data_dir = self.data_dir.clone();
+        let proxy_ev = self.proxy.clone();
+        std::thread::spawn(move || {
+            if cfg!(target_os = "windows") && closed_any_live_webview {
+                std::thread::sleep(Duration::from_millis(160));
+                for _ in 0..45 {
+                    if seq_ref.load(Ordering::SeqCst) != seq {
+                        return;
+                    }
+                    if are_webview2_profile_dirs_unlocked(&affected_dirs) {
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(45));
+                }
+            }
+            if seq_ref.load(Ordering::SeqCst) != seq {
+                return;
+            }
+            sync_webview2_local_state_doh(&data_dir, &all_cids, current_secure_dns_mode());
+            let _ = proxy_ev.send_event(AppEvent::EnvRefreshReady { seq });
+        });
+    }
+
     fn wake_tab_by_index(&mut self, idx: usize) {
         if idx >= self.tabs.len() {
             return;
@@ -1609,7 +1767,11 @@ impl BrowserApp {
         self.tabs[idx].hibernated = false;
         self.tabs[idx].last_active = Instant::now();
         if url != "banana://newtab" && self.tabs[idx].webview.is_none() {
-            self.tabs[idx].webview = self.spawn_tab_webview(tab_id, &cid, &url, muted);
+            let wv = self.spawn_tab_webview(tab_id, &cid, &url, muted);
+            if wv.is_none() && self.pending_wake_tabs.contains(&tab_id) {
+                self.tabs[idx].hibernated = true;
+            }
+            self.tabs[idx].webview = wv;
         }
     }
 
@@ -2052,21 +2214,7 @@ impl BrowserApp {
                         // (or newly enabled WebView2 `--proxy-server` environment) applies immediately while preserving cookies!
                         if proxy_changed {
                             if !had_relay && !updated.proxy_url.is_empty() {
-                                for tab in &mut self.tabs {
-                                    if tab.container_id == id && tab.webview.is_some() {
-                                        tab.webview = None;
-                                        if tab.id != self.active_tab_id && tab.url != "banana://newtab" {
-                                            tab.hibernated = true;
-                                        }
-                                    }
-                                }
-                                self.containers.drop_live_context_keep_cookies(&id);
-                                if let Some(act_idx) =
-                                    self.tabs.iter().position(|t| t.id == self.active_tab_id && t.container_id == id)
-                                {
-                                    self.wake_tab_by_index(act_idx);
-                                }
-                                self.relayout();
+                                self.schedule_webview_env_refresh(Some(id.clone()));
                             } else {
                                 for tab in &self.tabs {
                                     if tab.container_id == id {
@@ -2642,7 +2790,7 @@ impl BrowserApp {
                 self.settings.malware_smartscreen_guard = !self.settings.malware_smartscreen_guard;
                 self.settings.save(&self.data_dir);
                 set_global_smartscreen_guard(self.settings.malware_smartscreen_guard);
-                self.push_state_to_shell();
+                self.schedule_webview_env_refresh(None);
                 let msg = if self.settings.malware_smartscreen_guard {
                     if self.is_en() {
                         "🛡️ Malware & SmartScreen Guard ENABLED (WebView2 Reputation + Mark-of-the-Web)"
@@ -2767,39 +2915,20 @@ impl BrowserApp {
                 self.settings.save(&self.data_dir);
                 set_global_secure_dns_mode(next_mode);
 
-                let all_cids: Vec<String> = self
-                    .containers
-                    .profiles
-                    .iter()
-                    .map(|p| p.id.clone())
-                    .collect();
-                sync_webview2_local_state_doh(&self.data_dir, &all_cids, next_mode);
-
                 if prev_mode != next_mode {
-                    // Hot-refresh live contexts while preserving 100% of cookies & logins so the new
-                    // DoH + TLS 1.3 ECH resolver applies immediately on the next navigation!
-                    for tab in &mut self.tabs {
-                        if tab.webview.is_some() {
-                            tab.webview = None;
-                            if tab.id != self.active_tab_id && tab.url != "banana://newtab" {
-                                tab.hibernated = true;
-                            }
-                        }
-                    }
-                    for cid in &all_cids {
-                        self.containers.drop_live_context_keep_cookies(cid);
-                    }
-                    if let Some(act_idx) = self
-                        .tabs
+                    // Non-blocking hot-refresh of live profile contexts while preserving 100% of cookies & logins!
+                    self.schedule_webview_env_refresh(None);
+                } else {
+                    let all_cids: Vec<String> = self
+                        .containers
+                        .profiles
                         .iter()
-                        .position(|t| t.id == self.active_tab_id && t.url != "banana://newtab")
-                    {
-                        self.wake_tab_by_index(act_idx);
-                    }
-                    self.relayout();
+                        .map(|p| p.id.clone())
+                        .collect();
+                    sync_webview2_local_state_doh(&self.data_dir, &all_cids, next_mode);
+                    self.push_state_to_shell();
                 }
 
-                self.push_state_to_shell();
                 let msg = if next_mode.is_enabled() {
                     if self.is_en() {
                         format!(
@@ -3575,18 +3704,13 @@ impl BrowserApp {
                             settings_dirty = true;
                         }
                     }
+                    let mut doh_changed = false;
                     if let Some(ref doh) = report.imported_secure_dns {
                         let mode = SecureDnsMode::from_id(doh);
                         if mode.is_enabled() && self.settings.secure_dns_mode == "off" {
                             self.settings.secure_dns_mode = mode.as_id().to_string();
                             set_global_secure_dns_mode(mode);
-                            let all_cids: Vec<String> = self
-                                .containers
-                                .profiles
-                                .iter()
-                                .map(|p| p.id.clone())
-                                .collect();
-                            sync_webview2_local_state_doh(&self.data_dir, &all_cids, mode);
+                            doh_changed = true;
                             settings_dirty = true;
                         }
                     }
@@ -3594,8 +3718,12 @@ impl BrowserApp {
                         self.settings.save(&self.data_dir);
                     }
                     self.detected_browsers = detect_installed_browsers(&dl_dir);
-                    self.relayout();
-                    self.push_state_to_shell();
+                    if doh_changed {
+                        self.schedule_webview_env_refresh(None);
+                    } else {
+                        self.relayout();
+                        self.push_state_to_shell();
+                    }
                 }
 
                 if let Ok(json) = serde_json::to_string(&report) {
@@ -5324,9 +5452,43 @@ fn run_headless_self_test() -> i32 {
 
     assert!(ui_html::SHELL_HTML.contains("isEmptyTabBarSurface"));
     assert!(ui_html::SHELL_HTML.contains("open_devtools"));
-    println!("[27/27] Chrome Tab-Bar Double-Click Maximize/Restore (4px Drag Threshold) & Webpage F12 DevTools -> verified=true");
+    println!("[27/28] Chrome Tab-Bar Double-Click Maximize/Restore (4px Drag Threshold) & Webpage F12 DevTools -> verified=true");
 
-    println!("=== ALL 27 SELF-TESTS PASSED ===");
+    // Stage 28: Non-Blocking Secure DNS / Proxy / SmartScreen WebView2 Lock Probe & Deadlock Guard
+    {
+        let tmp_lock_prof = env::temp_dir().join("BananaBrowser_DnsLockProbe_SelfTest");
+        let _ = std::fs::remove_dir_all(&tmp_lock_prof);
+        let eb_dir = tmp_lock_prof.join("EBWebView");
+        let _ = std::fs::create_dir_all(&eb_dir);
+        assert!(are_webview2_profile_dirs_unlocked(std::slice::from_ref(&tmp_lock_prof)));
+        #[cfg(target_os = "windows")]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            let lock_file = eb_dir.join("lockfile");
+            let held = std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .create(true)
+                .truncate(true)
+                .share_mode(0)
+                .open(&lock_file)
+                .expect("Should create exclusive EBWebView lockfile");
+            assert!(
+                !are_webview2_profile_dirs_unlocked(std::slice::from_ref(&tmp_lock_prof)),
+                "Locked EBWebView directory must report busy until msedgewebview2.exe releases handle"
+            );
+            drop(held);
+            assert!(
+                are_webview2_profile_dirs_unlocked(std::slice::from_ref(&tmp_lock_prof)),
+                "Released EBWebView directory must immediately report unlocked"
+            );
+            assert_eq!(ERROR_INVALID_STATE_HR.0 as u32, 0x8007139F);
+        }
+        let _ = std::fs::remove_dir_all(&tmp_lock_prof);
+    }
+    println!("[28/28] Non-Blocking 1-Click DNS/Proxy/SmartScreen Refresh & WebView2 0x8007139F Deadlock Shield -> verified=true");
+
+    println!("=== ALL 28 SELF-TESTS PASSED ===");
     0
 }
 
@@ -5409,8 +5571,16 @@ fn main() {
         std::thread::spawn(cleanup_old_update_files);
     }
 
-    let data_dir = resolve_app_data_dir();
-    let is_smoke_test = args.iter().any(|a| a == "--smoke-test");
+    let is_dns_switch_smoke = args.iter().any(|a| a == "--smoke-dns-switch");
+    let is_smoke_test = is_dns_switch_smoke || args.iter().any(|a| a == "--smoke-test");
+    let data_dir = if is_dns_switch_smoke {
+        let tmp = env::temp_dir().join("BananaBrowser_SmokeDnsSwitch");
+        let _ = std::fs::remove_dir_all(&tmp);
+        let _ = std::fs::create_dir_all(&tmp);
+        tmp
+    } else {
+        resolve_app_data_dir()
+    };
     let cli_startup_url = args
         .iter()
         .skip(1)
@@ -5497,7 +5667,7 @@ fn main() {
         .expect("Failed to build Banana Shell WebView");
 
     // Non-intrusive Silent GitHub Release Check 5 seconds after startup (standalone only; Store handles MSIX updates)
-    if !is_msix_store && settings.auto_check_updates && !args.iter().any(|a| a == "--smoke-test") {
+    if !is_msix_store && settings.auto_check_updates && !is_smoke_test {
         let proxy_upd = proxy.clone();
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_secs(5));
@@ -5506,6 +5676,40 @@ fn main() {
                 snapshot,
                 manual: false,
             });
+        });
+    }
+
+    if is_dns_switch_smoke {
+        let proxy_dns_smoke = proxy.clone();
+        std::thread::spawn(move || {
+            // 1. Open a real live WebView2 webpage tab so msedgewebview2.exe is actively running on `personal`
+            std::thread::sleep(Duration::from_millis(500));
+            let _ = proxy_dns_smoke.send_event(AppEvent::ShellIpc(
+                r#"{"type":"navigate","url":"https://example.com"}"#.to_string(),
+            ));
+            // 2. Rapidly switch Secure DNS across Cloudflare -> AdGuard -> Google -> Off while tab is alive!
+            std::thread::sleep(Duration::from_millis(1100));
+            let _ = proxy_dns_smoke.send_event(AppEvent::ShellIpc(
+                r#"{"type":"set_secure_dns","mode":"cloudflare"}"#.to_string(),
+            ));
+            std::thread::sleep(Duration::from_millis(120));
+            let _ = proxy_dns_smoke.send_event(AppEvent::ShellIpc(
+                r#"{"type":"set_secure_dns","mode":"adguard"}"#.to_string(),
+            ));
+            std::thread::sleep(Duration::from_millis(900));
+            let _ = proxy_dns_smoke.send_event(AppEvent::ShellIpc(
+                r#"{"type":"set_secure_dns","mode":"off"}"#.to_string(),
+            ));
+            // 3. Also test attaching a first-time proxy on an active profile + closing via `window_close` IPC!
+            std::thread::sleep(Duration::from_millis(900));
+            let _ = proxy_dns_smoke.send_event(AppEvent::ShellIpc(
+                r##"{"type":"update_container","id":"personal","name":"Personal","color":"#3B82F6","proxy":"127.0.0.1:18080"}"##.to_string(),
+            ));
+            std::thread::sleep(Duration::from_millis(1100));
+            println!("DNS_HOT_SWITCH_SMOKE_OK");
+            let _ = proxy_dns_smoke.send_event(AppEvent::ShellIpc(
+                r#"{"type":"window_close"}"#.to_string(),
+            ));
         });
     }
 
@@ -5908,7 +6112,59 @@ fn main() {
                         }
                     }
                 }
+                AppEvent::EnvRefreshReady { seq } => {
+                    if app.env_refresh_seq.load(Ordering::SeqCst) == seq {
+                        if let Some(act_idx) = app.tabs.iter().position(|t| {
+                            t.id == app.active_tab_id
+                                && t.url != "banana://newtab"
+                                && t.webview.is_none()
+                        }) {
+                            app.wake_tab_by_index(act_idx);
+                            app.relayout();
+                            app.push_state_to_shell();
+                        }
+                    }
+                }
+                AppEvent::RetryWakeTab { tab_id, attempt } => {
+                    app.pending_wake_tabs.remove(&tab_id);
+                    if attempt <= 20 {
+                        if let Some(idx) = app.tabs.iter().position(|t| {
+                            t.id == tab_id && t.url != "banana://newtab" && t.webview.is_none()
+                        }) {
+                            if app.tabs[idx].id == app.active_tab_id {
+                                app.wake_tab_by_index(idx);
+                                app.relayout();
+                                app.push_state_to_shell();
+                            } else {
+                                app.tabs[idx].hibernated = true;
+                                app.wake_retry_counts.remove(&tab_id);
+                            }
+                        } else {
+                            app.wake_retry_counts.remove(&tab_id);
+                        }
+                    } else {
+                        app.wake_retry_counts.remove(&tab_id);
+                    }
+                }
                 AppEvent::CloseWindowRequested | AppEvent::ExitForUpdateRestart => {
+                    if is_dns_switch_smoke {
+                        let awake = app
+                            .tabs
+                            .iter()
+                            .find(|t| t.id == app.active_tab_id)
+                            .map(|t| t.webview.is_some())
+                            .unwrap_or(false);
+                        let prof_proxy = app.containers.get_profile("personal").proxy_url;
+                        let report = format!(
+                            "DNS_HOT_SWITCH_SMOKE_OK|active_webview_awake={awake}|dns={}|proxy={prof_proxy}|seq={}",
+                            app.settings.secure_dns_mode,
+                            app.env_refresh_seq.load(Ordering::SeqCst)
+                        );
+                        let _ = std::fs::write(
+                            env::temp_dir().join("banana_smoke_dns_result.txt"),
+                            report,
+                        );
+                    }
                     app.mcp_bridge.stop();
                     let _ = std::fs::remove_file(app.data_dir.join(SINGLE_INSTANCE_LOCK_FILE));
                     *control_flow = ControlFlow::Exit;

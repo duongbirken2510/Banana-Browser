@@ -1,6 +1,6 @@
 [package]
 name = "banana-browser"
-version = "1.0.2"
+version = "1.0.3"
 edition = "2021"
 description = "Banana Browser (Bab) - Ultra-lightweight Rust Multi-Profile, Adblock, Media Downloader & Profile-Scoped AI MCP Browser"
 authors = ["Duong Birken"]
@@ -17,6 +17,7 @@ adblock = { version = "0.14", default-features = false, features = ["embedded-do
 webview2-com = "0.34"
 windows = { version = "0.58", features = [
     "Win32_Foundation",
+    "Win32_Globalization",
     "Win32_Networking_WinHttp",
     "Win32_System_Com",
     "Win32_System_Registry",

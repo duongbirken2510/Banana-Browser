@@ -25,7 +25,7 @@ jobs:
       - name: Cache Cargo registry & build artifacts
         uses: Swatinem/rust-cache@v2
 
-      - name: Run Deterministic 27-Stage Engine Self-Test (Windows)
+      - name: Run Deterministic 28-Stage Engine Self-Test (Windows)
         run: cargo run -- --self-test
 
       - name: Build LTO-Optimized Windows Release & 1-Click Setup
@@ -57,7 +57,7 @@ jobs:
       - name: Cache Cargo registry & build artifacts
         uses: Swatinem/rust-cache@v2
 
-      - name: Run Deterministic 27-Stage Engine Self-Test (macOS)
+      - name: Run Deterministic 28-Stage Engine Self-Test (macOS)
         run: cargo run -- --self-test
 
       - name: Build Apple Silicon (arm64) & Intel (x86_64) Release Binaries

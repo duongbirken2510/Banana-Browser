@@ -255,6 +255,41 @@ pub fn sync_webview2_local_state_doh(data_dir: &Path, container_ids: &[String], 
     }
 }
 
+/// Checks whether all given profile directories on Windows have completely released their
+/// `EBWebView\lockfile` and `EBWebView\Default\LOCK` exclusive kernel handles after closing
+/// live `WebView2` controllers, ensuring `msedgewebview2.exe` has exited before re-creating
+/// an environment with updated DoH / Proxy / SmartScreen browser flags.
+pub fn are_webview2_profile_dirs_unlocked(container_dirs: &[std::path::PathBuf]) -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        for dir in container_dirs {
+            let eb = dir.join("EBWebView");
+            let candidates = [eb.join("lockfile"), eb.join("Default").join("LOCK")];
+            for lock_path in &candidates {
+                if !lock_path.exists() {
+                    continue;
+                }
+                match fs::OpenOptions::new()
+                    .read(true)
+                    .share_mode(0)
+                    .open(lock_path)
+                {
+                    Ok(_file) => {}
+                    Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(_) => return false,
+                }
+            }
+        }
+        true
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = container_dirs;
+        true
+    }
+}
+
 /// Parses the first valid IPv4 (`type == 1`) answer and TTL from an `application/dns-json` response.
 pub fn parse_doh_json_ipv4(raw_json: &str) -> Option<(IpAddr, u64)> {
     let parsed: serde_json::Value = serde_json::from_str(raw_json).ok()?;

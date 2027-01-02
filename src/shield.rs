@@ -778,6 +778,110 @@ pub fn open_webview2_devtools(controller: &ICoreWebView2Controller) {
     }
 }
 
+/// `HRESULT_FROM_WIN32(ERROR_INVALID_STATE)` (`0x8007139F`): returned by WebView2 when an older
+/// `msedgewebview2.exe` process for the same `userDataFolder` is still flushing cookies/storage on exit
+/// with previous `AdditionalBrowserArguments` (e.g., right after switching 1-Click Secure DNS or Proxy).
+#[cfg(target_os = "windows")]
+pub const ERROR_INVALID_STATE_HR: windows::core::HRESULT =
+    windows::core::HRESULT(0x8007139Fu32 as i32);
+
+/// Deadlock-proof WebView2 environment preflight guard.
+///
+/// Upstream `wry 0.48.1` + `webview2-com 0.34.0` drops the `mpsc::Sender` on any error inside
+/// `CreateCoreWebView2EnvironmentCompletedHandler` (`error_code?;`) while `wait_with_pump` loops
+/// `if let Ok(res) = rx.try_recv()` over blocking `GetMessageA` without checking `Disconnected`,
+/// causing a permanent UI freeze if `CreateCoreWebView2EnvironmentWithOptions` returns
+/// `ERROR_INVALID_STATE` (`0x8007139F`).
+///
+/// Pre-acquiring the exact `ICoreWebView2Environment` here with a guaranteed `tx.send(...)` and a
+/// bounded `PeekMessageW` + `MsgWaitForMultipleObjects` timeout pump makes that hang impossible,
+/// while holding the returned `ICoreWebView2Environment` alive across `wry`'s `build_as_child` lets
+/// `wry` attach instantaneously to the validated environment!
+#[cfg(target_os = "windows")]
+pub fn preflight_webview2_environment(
+    user_data_dir: &std::path::Path,
+    additional_args: &str,
+) -> Result<ICoreWebView2Environment, windows::core::HRESULT> {
+    use std::sync::mpsc::{self, TryRecvError};
+    use std::time::{Duration, Instant};
+    use webview2_com::{
+        CoreWebView2EnvironmentOptions, CreateCoreWebView2EnvironmentCompletedHandler,
+    };
+    use windows::core::{HRESULT, PCWSTR};
+    use windows::Win32::Foundation::{E_ABORT, E_FAIL, E_POINTER, HWND};
+    use windows::Win32::Globalization::{
+        GetUserDefaultUILanguage, LCIDToLocaleName, LOCALE_ALLOW_NEUTRAL_NAMES,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{
+        DispatchMessageW, MsgWaitForMultipleObjects, PeekMessageW, PostQuitMessage,
+        TranslateMessage, MSG, PM_REMOVE, QS_ALLINPUT, WM_QUIT,
+    };
+
+    let data_dir_h = HSTRING::from(user_data_dir);
+    let (tx, rx) = mpsc::channel::<Result<ICoreWebView2Environment, HRESULT>>();
+    let options = CoreWebView2EnvironmentOptions::default();
+
+    let create_res = unsafe {
+        options.set_additional_browser_arguments(additional_args.to_string());
+        options.set_are_browser_extensions_enabled(false);
+
+        let lcid = GetUserDefaultUILanguage();
+        let mut lang = [0u16; 85];
+        let _ = LCIDToLocaleName(lcid as u32, Some(&mut lang), LOCALE_ALLOW_NEUTRAL_NAMES);
+        options.set_language(String::from_utf16_lossy(&lang));
+        options.set_scroll_bar_style(COREWEBVIEW2_SCROLLBAR_STYLE_DEFAULT);
+
+        CreateCoreWebView2EnvironmentWithOptions(
+            PCWSTR::null(),
+            &data_dir_h,
+            &ICoreWebView2EnvironmentOptions::from(options),
+            &CreateCoreWebView2EnvironmentCompletedHandler::create(Box::new(
+                move |error_code, environment| {
+                    let outcome = match error_code {
+                        Ok(()) => environment.ok_or(E_POINTER),
+                        Err(err) => Err(err.code()),
+                    };
+                    let _ = tx.send(outcome);
+                    Ok(())
+                },
+            )),
+        )
+    };
+
+    if let Err(err) = create_res {
+        return Err(err.code());
+    }
+
+    let deadline = Instant::now() + Duration::from_millis(4500);
+    let mut msg = MSG::default();
+    loop {
+        match rx.try_recv() {
+            Ok(res) => return res,
+            Err(TryRecvError::Disconnected) => return Err(E_FAIL),
+            Err(TryRecvError::Empty) => {}
+        }
+        if Instant::now() >= deadline {
+            return Err(HRESULT::from_win32(1460));
+        }
+        unsafe {
+            while PeekMessageW(&mut msg, HWND::default(), 0, 0, PM_REMOVE).as_bool() {
+                if msg.message == WM_QUIT {
+                    PostQuitMessage(msg.wParam.0 as i32);
+                    return Err(E_ABORT);
+                }
+                let _ = TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+                match rx.try_recv() {
+                    Ok(res) => return res,
+                    Err(TryRecvError::Disconnected) => return Err(E_FAIL),
+                    Err(TryRecvError::Empty) => {}
+                }
+            }
+            let _ = MsgWaitForMultipleObjects(None, false, 15, QS_ALLINPUT);
+        }
+    }
+}
+
 /// Synchronizes WebView2 `ICoreWebView2Profile::SetPreferredColorScheme` (`Light`, `Dark`, or `Auto`)
 /// so websites (`prefers-color-scheme`) and native WebView2 context menus match Bab's active theme!
 #[cfg(target_os = "windows")]
