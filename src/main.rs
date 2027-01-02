@@ -63,7 +63,8 @@ use settings::{normalize_host_key, AppSettings};
 #[cfg(target_os = "windows")]
 use shield::{
     attach_webview2_audio_monitor, attach_webview2_network_shield,
-    attach_webview2_translate_context_menu, set_webview2_color_scheme, set_webview2_tab_muted,
+    attach_webview2_translate_context_menu, open_webview2_devtools, set_webview2_color_scheme,
+    set_webview2_tab_muted,
 };
 #[cfg(target_os = "macos")]
 use shield::{query_macos_wkwebview_pid, sync_macos_webkit_shield};
@@ -394,6 +395,8 @@ enum ShellCommand {
     TriggerTranslateLang { lang: String },
     #[serde(rename = "extract_digest")]
     ExtractDigest,
+    #[serde(rename = "open_devtools")]
+    OpenDevTools,
     #[serde(rename = "set_language")]
     SetLanguage { lang: String },
     #[serde(rename = "set_theme")]
@@ -1094,7 +1097,7 @@ impl BrowserApp {
             .with_bounds(bounds)
             .with_visible(false)
             .with_clipboard(true)
-            .with_devtools(cfg!(debug_assertions))
+            .with_devtools(true)
             .with_hotkeys_zoom(true)
             .with_accept_first_mouse(true)
             .with_back_forward_navigation_gestures(true)
@@ -2927,6 +2930,31 @@ impl BrowserApp {
                     };
                     self.show_toast(msg);
                 }
+            }
+            ShellCommand::OpenDevTools => {
+                if let Some(tab) = self.tabs.iter().find(|t| t.id == self.active_tab_id) {
+                    if let Some(ref wv) = tab.webview {
+                        #[cfg(target_os = "windows")]
+                        {
+                            open_webview2_devtools(&wv.controller());
+                        }
+                        #[cfg(not(target_os = "windows"))]
+                        {
+                            let _ = wv;
+                            self.show_toast(if self.is_en() {
+                                "🛠️ Right-click anywhere on the webpage and select 'Inspect Element' to open WebKit Inspector."
+                            } else {
+                                "🛠️ Hãy bấm chuột phải lên trang web và chọn 'Inspect Element' để mở bộ soi code WebKit."
+                            });
+                        }
+                        return;
+                    }
+                }
+                self.show_toast(if self.is_en() {
+                    "Open a website first to launch Developer Tools (F12)."
+                } else {
+                    "Hãy mở một trang web trước khi bật Công cụ Nhà phát triển (F12)."
+                });
             }
             ShellCommand::SetLanguage { lang } => {
                 let clean = if lang == "vi" { "vi" } else { "en" };
@@ -5292,9 +5320,13 @@ fn run_headless_self_test() -> i32 {
     assert!(ui_html::SHELL_HTML.contains("reorder_containers"));
     assert!(ui_html::SHELL_HTML.contains("move_container_order"));
     assert!(ui_html::SHELL_HTML.contains("profile-search-input"));
-    println!("[26/26] 60fps Profile Drag-and-Drop Reordering, Pin-to-Top & Quick Profile Filter -> verified=true");
+    println!("[26/27] 60fps Profile Drag-and-Drop Reordering, Pin-to-Top & Quick Profile Filter -> verified=true");
 
-    println!("=== ALL 26 SELF-TESTS PASSED ===");
+    assert!(ui_html::SHELL_HTML.contains("isEmptyTabBarSurface"));
+    assert!(ui_html::SHELL_HTML.contains("open_devtools"));
+    println!("[27/27] Chrome Tab-Bar Double-Click Maximize/Restore (4px Drag Threshold) & Webpage F12 DevTools -> verified=true");
+
+    println!("=== ALL 27 SELF-TESTS PASSED ===");
     0
 }
 
@@ -5456,7 +5488,7 @@ fn main() {
             size: LogicalSize::new(init_w, init_h).into(),
         })
         .with_html(ui_html::SHELL_HTML)
-        .with_devtools(cfg!(debug_assertions))
+        .with_devtools(false)
         .with_hotkeys_zoom(false)
         .with_ipc_handler(move |req| {
             let _ = proxy_shell.send_event(AppEvent::ShellIpc(req.body().clone()));

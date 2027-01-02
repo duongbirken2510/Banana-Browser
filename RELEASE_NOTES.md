@@ -1,4 +1,4 @@
-# Banana Browser — Release Notes & Complete Version History (`v0.1.0` → `v1.0.1`)
+# Banana Browser — Release Notes & Complete Version History (`v0.1.0` → `v1.0.2`)
 
 ![Banana Browser Open-Source Rust Engine](docs/media/banana_brand_banner.png)
 
@@ -6,7 +6,20 @@
 
 ---
 
-## `v1.0.1` *(Latest Release — 60fps Drag-and-Drop Profile Reordering `⠿`, 1-Click Pin-to-Top `⤒` & Instant 24-Profile Quick Filter)*
+## `v1.0.2` *(Latest Release — Chrome Tab-Bar Double-Click Maximize/Restore & Webpage `F12` / Right-Click `Inspect` Developer Tools)*
+
+- **Cross-Platform Editions**:
+  - **🍎 `BananaBrowser-macOS-Universal.dmg` *(Recommended for all Macs — Apple Silicon M1/M2/M3/M4 & Intel x86_64)***: Drag-and-drop Retina `Banana Browser.app` disk image powered by Apple's OS-shared `WKWebView` engine (`~4.10 MB` download).
+  - **🍎 `BananaBrowser-macOS-AppleSilicon-arm64.dmg` *(Ultra-Light M1/M2/M3/M4 Native Edition)***: Pure `arm64` native build (`~2.59 MB`) for Apple Silicon MacBooks, Mac mini, and Mac Studio.
+  - **🪟 `BananaBrowser-Setup-x64.exe` (`~3.85 MB` — Recommended for Windows 10/11)**: 1-Click Zero-UAC Windows installer (`< 0.25s`), automatically creates **Desktop** & **Start Menu** shortcuts, registers in *Windows Installed Apps*, and registers **Windows Default Browser** capabilities (`HTTP`, `HTTPS`, `.html`, `.pdf`).
+  - **🪟 `BananaBrowser-Portable-x64.exe` (`~3.85 MB`)**: Zero-install standalone Windows executable (`BananaBrowser.exe --mcp` ready out of the box).
+- **What's New in `v1.0.2` (🇬🇧 English & 🇻🇳 Tiếng Việt)**:
+  1. **Chrome-Style Tab-Bar Double-Click Maximize / Restore (`src/ui_html.rs`)**: Double-click any empty area of the top Tab Bar to maximize or restore the browser window smoothly—using a `4px` drag-movement threshold so Windows drag capture never swallows double-clicks.
+  2. **Built-In Webpage Developer Tools (`F12` · `Ctrl+Shift+I` · Right-Click `Inspect`) (`src/main.rs` · `src/shield.rs`)**: Full Chromium / WebKit Element Inspector, Console, and Network DevTools on all website tabs (`0 MB` extra RAM when closed) (`27/27` deterministic self-tests).
+
+---
+
+## `v1.0.1` *(60fps Drag-and-Drop Profile Reordering `⠿`, 1-Click Pin-to-Top `⤒` & Instant 24-Profile Quick Filter)*
 
 - **Cross-Platform Editions**:
   - **🍎 `BananaBrowser-macOS-Universal.dmg` *(Recommended for all Macs — Apple Silicon M1/M2/M3/M4 & Intel x86_64)***: Drag-and-drop Retina `Banana Browser.app` disk image powered by Apple's OS-shared `WKWebView` engine (`~4.36 MB` download).

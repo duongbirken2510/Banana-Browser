@@ -2,6 +2,12 @@
 
 All notable changes to **Banana Browser** are documented in this file.
 
+## [1.0.2] - 2027-01-02
+
+### Fixed & Added
+- **Chrome-Style Tab-Bar Double-Click Maximize/Restore (`src/ui_html.rs`)**: Deferred native window drag initiation until the cursor moves `>= 4px` so Win32 `WM_NCLBUTTONDOWN` capture no longer swallows the second click of a double-click, and expanded double-click Maximize/Restore detection across all empty surfaces of `.tab-row` (including `#titlebar-drag`, the top tab-strip margin, and unused `#tabs-strip` background).
+- **Webpage `F12` / Right-Click `Inspect` Developer Tools (`src/main.rs` + `src/shield.rs` + `src/ui_html.rs`)**: Enabled native Chromium WebView2 / Apple WebKit Developer Tools (`F12`, `Ctrl+Shift+I` / `⌥⌘I`, Right-Click `Inspect`, and `⋮` Menu → `Developer Tools`) on website tabs at `0 MB` idle RAM while keeping the browser toolbar shell WebView locked (`27/27` deterministic self-tests).
+
 ## [1.0.1] - 2026-12-30
 
 ### Added

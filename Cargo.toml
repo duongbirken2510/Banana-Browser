@@ -1,6 +1,6 @@
 [package]
 name = "banana-browser"
-version = "1.0.1"
+version = "1.0.2"
 edition = "2021"
 description = "Banana Browser (Bab) - Ultra-lightweight Rust Multi-Profile, Adblock, Media Downloader & Profile-Scoped AI MCP Browser"
 authors = ["Duong Birken"]

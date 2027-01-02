@@ -768,6 +768,16 @@ pub fn attach_webview2_audio_monitor<F>(
     }
 }
 
+/// Opens the native Chromium DevTools Inspector window on the active webpage tab (`0 MB` idle RAM when closed).
+#[cfg(target_os = "windows")]
+pub fn open_webview2_devtools(controller: &ICoreWebView2Controller) {
+    unsafe {
+        if let Ok(webview) = controller.CoreWebView2() {
+            let _ = webview.OpenDevToolsWindow();
+        }
+    }
+}
+
 /// Synchronizes WebView2 `ICoreWebView2Profile::SetPreferredColorScheme` (`Light`, `Dark`, or `Auto`)
 /// so websites (`prefers-color-scheme`) and native WebView2 context menus match Bab's active theme!
 #[cfg(target_os = "windows")]

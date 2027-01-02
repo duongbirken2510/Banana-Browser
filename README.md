@@ -2,12 +2,12 @@
 
 <img src="docs/media/banana_brand_banner.png" alt="Banana Browser — Ultra-Lightweight Rust Web Browser" width="100%" />
 
-# Banana Browser (`Bab` · `v1.0.1`)
+# Banana Browser (`Bab` · `v1.0.2`)
 
 **The Open-Source Cross-Platform Rust Desktop Browser (`Windows 10/11` & `macOS Universal`) — `3.83 MB` 1-Click Setup, `36.5 MB` Cold-Start Physical RAM, Frameless Chrome Material You `Light / Dark / Auto` UI, Smart Frecency Omnibox (`vnex → vnexpress.net`) & `Ctrl+H` History, `28px` Per-Profile Bookmarks Bar + Multi-Level Folder CRUD (`📁+`) & 1-Click Brave/Chrome Importer, 24 Isolated Multi-Account Profiles with Per-Profile HTTP/SOCKS5 Proxy, Manifest V3-Immune `adblock-rust` + 3-Layer Smart Popup Shield + 1-Click Secure DNS (`DoH + TLS 1.3 ECH`), CSP-Immune Native Rust Right-Click Translator (`EN ↔ VI`), 4-Thread Media Downloader with SmartScreen `Mark-of-the-Web`, and a Built-In Zero-Node.js `Bab MCP` Server (`--mcp`) with Rust Profile-Scoped AI Firewall.**
 
 [![Microsoft Store](https://img.shields.io/badge/Microsoft%20Store-Official%20Certified-0078D4?style=flat-square&logo=microsoft)](https://apps.microsoft.com/detail/9NZ64GDP0GJP)
-[![Version: v1.0.1](https://img.shields.io/badge/Release-v1.0.1-F5C518.svg?style=flat-square)](https://github.com/duongbirken2510/Banana-Browser/releases/tag/v1.0.1)
+[![Version: v1.0.2](https://img.shields.io/badge/Release-v1.0.2-F5C518.svg?style=flat-square)](https://github.com/duongbirken2510/Banana-Browser/releases/tag/v1.0.2)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F5C518.svg?style=flat-square)](LICENSE)
 [![Built with Rust](https://img.shields.io/badge/Engine-Rust%20%2B%20Evergreen%20WebView2%20%2F%20WKWebView-0B0D11?style=flat-square&logo=rust)](Cargo.toml)
 [![AI Agent MCP](https://img.shields.io/badge/AI%20Agent-Native%20Rust%20MCP%20(--mcp)-8B5CF6?style=flat-square)](src/mcp.rs)
@@ -237,7 +237,7 @@ winget install --id 9NZ64GDP0GJP --source msstore --accept-package-agreements
 git clone https://github.com/duongbirken2510/Banana-Browser.git
 cd Banana-Browser
 
-# 2. Run the deterministic 26-stage engine self-test
+# 2. Run the deterministic 27-stage engine self-test
 cargo run -- --self-test
 
 # 3. Compile the LTO-optimized release binary
@@ -260,7 +260,8 @@ Banana Shield automatically compiles your custom rules into its FlatBuffers netw
 
 | Version | Binary Size | Key Engineering Milestones & New Capabilities |
 | :--- | :---: | :--- |
-| **[`v1.0.1`](https://github.com/duongbirken2510/Banana-Browser/releases/tag/v1.0.1)** *(Latest)* | **`~3.84 MB` (Win) / `~4.36 MB` (Mac)** | **60fps Drag-and-Drop Profile Reordering (`⠿`), 1-Click Move-to-Top (`⤒` / `↑` / `↓`) & Instant Profile Quick-Search (`src/containers.rs` · `src/ui_html.rs` · `src/main.rs`)**: Added pointer-captured 60fps Drag-and-Drop profile reordering with smooth auto-scroll, hover `⤒` Move-to-Top / `↑` / `↓` step controls (`Shift+Click ↑` jumps straight to `#1`, persisted to `profiles.json` while keeping `Private` anchored last), an auto-appearing **Quick Profile Filter** (`Enter` opens the top match in `< 1 ms`) for power users running 6–24 profiles, and Light-Theme hover polish (`26/26` deterministic CI self-tests). |
+| **[`v1.0.2`](https://github.com/duongbirken2510/Banana-Browser/releases/tag/v1.0.2)** *(Latest)* | **`~3.85 MB` (Win) / `~4.36 MB` (Mac)** | **Chrome-Style Tab-Bar Double-Click Maximize/Restore & Webpage `F12` Developer Tools (`src/ui_html.rs` · `src/main.rs` · `src/shield.rs`)**: Fixed Win32 `WM_NCLBUTTONDOWN` drag-capture conflict by introducing a `4px` pointer-movement drag threshold across all empty tab-bar surfaces so double-clicking anywhere on open tab-strip space instantaneously toggles Maximize / Restore just like Google Chrome; unlocked **`F12` / `Ctrl+Shift+I` / Right-Click `Inspect` Developer Tools** on live website tabs (`0 MB` idle RAM when closed, while keeping the internal browser shell UI locked) (`27/27` deterministic CI self-tests). |
+| **[`v1.0.1`](https://github.com/duongbirken2510/Banana-Browser/releases/tag/v1.0.1)** | **`~3.84 MB` (Win) / `~4.36 MB` (Mac)** | **60fps Drag-and-Drop Profile Reordering (`⠿`), 1-Click Move-to-Top (`⤒` / `↑` / `↓`) & Instant Profile Quick-Search (`src/containers.rs` · `src/ui_html.rs` · `src/main.rs`)**: Added pointer-captured 60fps Drag-and-Drop profile reordering with smooth auto-scroll, hover `⤒` Move-to-Top / `↑` / `↓` step controls (`Shift+Click ↑` jumps straight to `#1`, persisted to `profiles.json` while keeping `Private` anchored last), an auto-appearing **Quick Profile Filter** (`Enter` opens the top match in `< 1 ms`) for power users running 6–24 profiles, and Light-Theme hover polish (`26/26` deterministic CI self-tests). |
 | **[`v1.0.0`](https://github.com/duongbirken2510/Banana-Browser/releases/tag/v1.0.0)** | **`~3.83 MB` (Win) / `~4.35 MB` (Mac)** | **Native Rust `Bab MCP` Server (`--mcp`), Profile-Scoped AI Firewall, 256-bit Loopback Auth & SmartScreen / Mark-of-the-Web Security Hardening (`src/mcp.rs` · `src/containers.rs` · `src/downloader.rs` · `src/dns.rs` · `src/shield.rs` · `src/ui_html.rs`)**: Embedded a zero-Node.js native Rust **Model Context Protocol (`MCP`)** server (`BananaBrowser.exe --mcp`, supporting both newline-delimited and `Content-Length` JSON-RPC 2.0 stdio framing for **Claude Desktop, Cursor, Antigravity & Windsurf**) with 8 token-optimized tools (`bab_list_profiles`, `bab_list_tabs`, `bab_open_url`, `bab_read_page` Clean Markdown + interactive `[ref=1..N]` cutting ~85% tokens, `bab_click`, `bab_fill`, `bab_translate_text`, and `bab_hibernate_tabs` `0-MB` reclamation); enforced a **Rust Profile AI Firewall** (`Personal` & `Private` profiles locked by default, 256-bit `BCryptGenRandom`/`/dev/urandom` bearer token, `HTTP 403` Anti-DNS-Rebinding/CSRF rejection, and `file://` block); and enabled **WebView2 SmartScreen Reputation + NTFS `Mark-of-the-Web` (`Zone.Identifier`)** malware scanning on downloaded files (`25/25` deterministic CI self-tests). |
 | **[`v0.9.8`](https://github.com/duongbirken2510/Banana-Browser/releases/tag/v0.9.8)** | **`~3.55 MB` (Win) / `~4.15 MB` (Mac)** | **Frecency Omnibox Autocomplete (`vnex → vnexpress.net`, `face → facebook.com`), Zero-Bloat Browsing History (`Ctrl+H` / `⌘+Y`) & Full Bookmark Folder CRUD (`src/history.rs` · `src/bookmarks.rs` · `src/shield.rs` · `src/ui_html.rs`)**: Added a `~150 KB`-RAM Frecency Browsing History store (`history.json`, capped at 1,500 deduplicated entries, strict 0-trace Private/Incognito guard, `1h / 24h / Profile / All` clearing, and `Ctrl+H` / `⌘+Y` History Panel); instant **Chrome-style Inline Ghost Domain Completion** + **6-row Omnibox Suggestion Dropdown** (ranking Open Tabs, Bookmarks, Frecency History, Speed Dial & Curated Popular Sites—rendered via a zero-RAM Closed-Shadow-DOM mirror over live webpages with `0px` page shift); and full **Bookmark Folder Creation, Nested Subfolders (`/`), Rename, Safe Delete & Chrome `★` Star Folder Picker** (`23/23` deterministic CI self-tests). |
 | **[`v0.9.7`](https://github.com/duongbirken2510/Banana-Browser/releases/tag/v0.9.7)** | **`~3.5 MB` (Win) / `~4.1 MB` (Mac)** | **CSP-Immune Native Rust Multi-Tier Translation Engine (`src/translator.rs` · `src/shield.rs` · `src/main.rs`)**: Replaced webpage-side cross-origin `fetch()` calls (which were blocked by strict `Content-Security-Policy: connect-src 'self'` headers and `gtx` HTTP 429 limits) with a zero-dependency **3-Tier Native Rust TLS Translation Engine** (`WinHTTP` TLS 1.3 on Windows + `/usr/bin/curl` SecureTransport on macOS: Tier 1 single-request batch `POST` via `clients5.google.com`, Tier 2 `gtx`, Tier 3 `MyMemory`, with automatic per-container proxy routing), plus smart source-language ordering (`VI → EN` prioritized first when highlighting Vietnamese text) and **21-stage** deterministic CI self-tests. |
@@ -287,7 +288,7 @@ Banana Shield automatically compiles your custom rules into its FlatBuffers netw
 
 - [**Live Windows 11 Kernel Benchmark Report (`EN` / `VI` + Raw CSV)**](docs/benchmarks/BENCHMARK_REPORT_EN.md)
 - [**10-Chapter Product & Technical Whitepaper**](info/Introduce_BananaBrowser.md)
-- [**Full Release Notes & Version History (`v0.1.0` – `v1.0.1`)**](RELEASE_NOTES.md)
+- [**Full Release Notes & Version History (`v0.1.0` – `v1.0.2`)**](RELEASE_NOTES.md)
 - [**Changelog (`CHANGELOG.md`)**](CHANGELOG.md)
 
 ---

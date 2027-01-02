@@ -2609,6 +2609,14 @@ pub const SHELL_HTML: &str = r##"<!DOCTYPE html>
             <span class="cmenu-badge">0 MB</span>
           </button>
 
+          <button class="cmenu-item" onclick="sendCmd({type:'close_deck'}); sendCmd({type:'open_devtools'})">
+            <span class="cmenu-left">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              <span data-i18n="menu_devtools">Developer Tools (Inspect)</span>
+            </span>
+            <span class="cmenu-kbd" id="kbd-devtools">F12</span>
+          </button>
+
           <button class="cmenu-item" onclick="sendCmd({type:'nav_home'})">
             <span class="cmenu-left">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
@@ -3370,6 +3378,7 @@ pub const SHELL_HTML: &str = r##"<!DOCTYPE html>
       menu_private_tab: 'New Private Tab',
       badge_ephemeral: '0 Trace',
       menu_translate: 'Translate Page',
+      menu_devtools: 'Developer Tools (Inspect)',
       menu_home: 'Speed Dial Home',
       menu_theme: 'Appearance',
       menu_lang: 'UI Language',
@@ -3438,6 +3447,7 @@ pub const SHELL_HTML: &str = r##"<!DOCTYPE html>
       menu_private_tab: 'Tab ẩn danh mới',
       badge_ephemeral: '0 Dấu vết',
       menu_translate: 'Dịch toàn trang',
+      menu_devtools: 'Công cụ Nhà phát triển (Inspect)',
       menu_home: 'Trang chủ Speed Dial',
       menu_theme: 'Giao diện Sáng / Tối',
       menu_lang: 'Ngôn ngữ giao diện',
@@ -3894,13 +3904,65 @@ pub const SHELL_HTML: &str = r##"<!DOCTYPE html>
     }
   }
 
-  const dragBar = document.getElementById('titlebar-drag');
-  dragBar.addEventListener('mousedown', (e) => {
-    if (e.button === 0 && e.target === dragBar) sendCmd({ type: 'window_drag' });
-  });
-  dragBar.addEventListener('dblclick', (e) => {
-    if (e.target === dragBar) sendCmd({ type: 'window_toggle_maximize' });
-  });
+  // Chrome-Grade Tab Bar Window Drag (4px movement threshold) & Instant Double-Click Maximize/Restore:
+  // Deferring `window_drag` until the pointer moves >= 4px prevents Win32 `WM_NCLBUTTONDOWN` capture
+  // from swallowing the 2nd click of a double-click anywhere on empty tab-strip / titlebar space!
+  const tabRowEl = document.querySelector('.tab-row');
+  function isEmptyTabBarSurface(target) {
+    if (!target || !tabRowEl || !tabRowEl.contains(target)) return false;
+    return !target.closest('button, .tab-item, .win-controls, input, a');
+  }
+  if (tabRowEl) {
+    let winDragArmed = false;
+    let winDragStartX = 0;
+    let winDragStartY = 0;
+    let lastMaxToggleAt = 0;
+
+    const cleanupWinDragListeners = () => {
+      winDragArmed = false;
+      window.removeEventListener('mousemove', onTabBarMouseMove, true);
+      window.removeEventListener('mouseup', cleanupWinDragListeners, true);
+    };
+
+    const onTabBarMouseMove = (mv) => {
+      if (!winDragArmed) return;
+      if ((mv.buttons & 1) === 0) {
+        cleanupWinDragListeners();
+        return;
+      }
+      const dx = mv.screenX - winDragStartX;
+      const dy = mv.screenY - winDragStartY;
+      if ((dx * dx + dy * dy) >= 16) {
+        cleanupWinDragListeners();
+        sendCmd({ type: 'window_drag' });
+      }
+    };
+
+    tabRowEl.addEventListener('mousedown', (e) => {
+      if (e.button !== 0 || !isEmptyTabBarSurface(e.target)) return;
+      if (e.detail >= 2) {
+        cleanupWinDragListeners();
+        e.preventDefault();
+        lastMaxToggleAt = Date.now();
+        sendCmd({ type: 'window_toggle_maximize' });
+        return;
+      }
+      winDragArmed = true;
+      winDragStartX = e.screenX;
+      winDragStartY = e.screenY;
+      window.addEventListener('mousemove', onTabBarMouseMove, true);
+      window.addEventListener('mouseup', cleanupWinDragListeners, true);
+    });
+
+    tabRowEl.addEventListener('dblclick', (e) => {
+      if (!isEmptyTabBarSurface(e.target)) return;
+      cleanupWinDragListeners();
+      if (Date.now() - lastMaxToggleAt > 280) {
+        lastMaxToggleAt = Date.now();
+        sendCmd({ type: 'window_toggle_maximize' });
+      }
+    });
+  }
 
   function openQuick(url) { sendCmd({ type: 'navigate', url }); }
 
@@ -4408,6 +4470,9 @@ pub const SHELL_HTML: &str = r##"<!DOCTYPE html>
     } else if (e.key === 'Escape' && lastState && lastState.deck_open) {
       e.preventDefault();
       sendCmd({ type: 'close_deck' });
+    } else if (e.key === 'F12' || ((isMacPlatform ? (e.metaKey && e.altKey) : (e.ctrlKey && e.shiftKey)) && (e.code === 'KeyI' || e.key === 'I' || e.key === 'i'))) {
+      e.preventDefault();
+      sendCmd({ type: 'open_devtools' });
     } else if (e.altKey && e.key === 'Home') {
       e.preventDefault();
       sendCmd({ type: 'nav_home' });
@@ -4480,6 +4545,8 @@ pub const SHELL_HTML: &str = r##"<!DOCTYPE html>
     if (kbdHist) kbdHist.textContent = isMacPlatform ? '⌘Y' : 'Ctrl+H';
     const kbdTrans = document.getElementById('kbd-trans');
     if (kbdTrans) kbdTrans.textContent = isMacPlatform ? '⌥A' : 'Alt+A';
+    const kbdDev = document.getElementById('kbd-devtools');
+    if (kbdDev) kbdDev.textContent = isMacPlatform ? '⌥⌘I' : 'F12';
 
     document.getElementById('sleep-desc').textContent = isMacPlatform
       ? (isEn
